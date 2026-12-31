@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
 import '../../../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../domain/entities/active_session_state.dart';
 import '../../domain/entities/traffic_snapshot.dart';
@@ -14,6 +15,7 @@ import 'monitoring_state.dart';
 class MonitoringCubit extends Cubit<MonitoringState> {
   final MonitoringRepository repository;
   final SessionsRepository sessionsRepository;
+  final DailyUsageAlertEngine? alertEngine;
 
   Timer? _timer;
   Timer? _wifiTimer;
@@ -33,6 +35,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
   MonitoringCubit({
     required this.repository,
     required this.sessionsRepository,
+    this.alertEngine,
   }) : super(const MonitoringState());
 
   /// True while the 1-second poller is running. Exposed so tests can verify
@@ -480,6 +483,9 @@ class MonitoringCubit extends Cubit<MonitoringState> {
   Future<void> _syncPending() async {
     try {
       await repository.syncPendingSessions(sessionsRepository);
+    } catch (_) {}
+    try {
+      await alertEngine?.evaluate();
     } catch (_) {}
   }
 

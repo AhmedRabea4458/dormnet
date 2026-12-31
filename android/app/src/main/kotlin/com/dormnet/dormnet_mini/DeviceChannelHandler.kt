@@ -99,6 +99,32 @@ class DeviceChannelHandler(
                 }
             }
 
+            "showDailyUsageAlert" -> {
+                try {
+                    val notificationId = call.argument<Int>("notificationId")
+                    val title = call.argument<String>("title")
+                    val body = call.argument<String>("body")
+                    if (notificationId == null || title.isNullOrBlank() || body.isNullOrBlank()) {
+                        result.success(mapOf("delivered" to false, "reason" to "invalid_payload"))
+                        return@onMethodCall
+                    }
+                    val outcome = DailyUsageAlertNotifier.showAlert(
+                        context = activity,
+                        notificationId = notificationId,
+                        title = title,
+                        body = body,
+                    )
+                    result.success(
+                        mapOf(
+                            "delivered" to outcome.delivered,
+                            "reason" to outcome.reason,
+                        )
+                    )
+                } catch (e: Exception) {
+                    result.success(mapOf("delivered" to false, "reason" to "delivery_failed"))
+                }
+            }
+
             "consumeUiAction" -> {
                 try {
                     val fromIntent = pendingIntentAction

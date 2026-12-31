@@ -2075,6 +2075,338 @@ class DailyAlertSettingsCompanion extends UpdateCompanion<DailyAlertSetting> {
   }
 }
 
+class $DailyAlertDeliveriesTable extends DailyAlertDeliveries
+    with TableInfo<$DailyAlertDeliveriesTable, DailyAlertDelivery> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyAlertDeliveriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _reportingDayMeta = const VerificationMeta(
+    'reportingDay',
+  );
+  @override
+  late final GeneratedColumn<String> reportingDay = GeneratedColumn<String>(
+    'reporting_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _thresholdPercentMeta = const VerificationMeta(
+    'thresholdPercent',
+  );
+  @override
+  late final GeneratedColumn<int> thresholdPercent = GeneratedColumn<int>(
+    'threshold_percent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notificationIdMeta = const VerificationMeta(
+    'notificationId',
+  );
+  @override
+  late final GeneratedColumn<int> notificationId = GeneratedColumn<int>(
+    'notification_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deliveredAt = GeneratedColumn<DateTime>(
+    'delivered_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    reportingDay,
+    thresholdPercent,
+    notificationId,
+    deliveredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_alert_deliveries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyAlertDelivery> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('reporting_day')) {
+      context.handle(
+        _reportingDayMeta,
+        reportingDay.isAcceptableOrUnknown(
+          data['reporting_day']!,
+          _reportingDayMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_reportingDayMeta);
+    }
+    if (data.containsKey('threshold_percent')) {
+      context.handle(
+        _thresholdPercentMeta,
+        thresholdPercent.isAcceptableOrUnknown(
+          data['threshold_percent']!,
+          _thresholdPercentMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_thresholdPercentMeta);
+    }
+    if (data.containsKey('notification_id')) {
+      context.handle(
+        _notificationIdMeta,
+        notificationId.isAcceptableOrUnknown(
+          data['notification_id']!,
+          _notificationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_notificationIdMeta);
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_deliveredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {reportingDay, thresholdPercent};
+  @override
+  DailyAlertDelivery map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyAlertDelivery(
+      reportingDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reporting_day'],
+      )!,
+      thresholdPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}threshold_percent'],
+      )!,
+      notificationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_id'],
+      )!,
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}delivered_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyAlertDeliveriesTable createAlias(String alias) {
+    return $DailyAlertDeliveriesTable(attachedDatabase, alias);
+  }
+}
+
+class DailyAlertDelivery extends DataClass
+    implements Insertable<DailyAlertDelivery> {
+  final String reportingDay;
+  final int thresholdPercent;
+  final int notificationId;
+  final DateTime deliveredAt;
+  const DailyAlertDelivery({
+    required this.reportingDay,
+    required this.thresholdPercent,
+    required this.notificationId,
+    required this.deliveredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['reporting_day'] = Variable<String>(reportingDay);
+    map['threshold_percent'] = Variable<int>(thresholdPercent);
+    map['notification_id'] = Variable<int>(notificationId);
+    map['delivered_at'] = Variable<DateTime>(deliveredAt);
+    return map;
+  }
+
+  DailyAlertDeliveriesCompanion toCompanion(bool nullToAbsent) {
+    return DailyAlertDeliveriesCompanion(
+      reportingDay: Value(reportingDay),
+      thresholdPercent: Value(thresholdPercent),
+      notificationId: Value(notificationId),
+      deliveredAt: Value(deliveredAt),
+    );
+  }
+
+  factory DailyAlertDelivery.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyAlertDelivery(
+      reportingDay: serializer.fromJson<String>(json['reportingDay']),
+      thresholdPercent: serializer.fromJson<int>(json['thresholdPercent']),
+      notificationId: serializer.fromJson<int>(json['notificationId']),
+      deliveredAt: serializer.fromJson<DateTime>(json['deliveredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'reportingDay': serializer.toJson<String>(reportingDay),
+      'thresholdPercent': serializer.toJson<int>(thresholdPercent),
+      'notificationId': serializer.toJson<int>(notificationId),
+      'deliveredAt': serializer.toJson<DateTime>(deliveredAt),
+    };
+  }
+
+  DailyAlertDelivery copyWith({
+    String? reportingDay,
+    int? thresholdPercent,
+    int? notificationId,
+    DateTime? deliveredAt,
+  }) => DailyAlertDelivery(
+    reportingDay: reportingDay ?? this.reportingDay,
+    thresholdPercent: thresholdPercent ?? this.thresholdPercent,
+    notificationId: notificationId ?? this.notificationId,
+    deliveredAt: deliveredAt ?? this.deliveredAt,
+  );
+  DailyAlertDelivery copyWithCompanion(DailyAlertDeliveriesCompanion data) {
+    return DailyAlertDelivery(
+      reportingDay: data.reportingDay.present
+          ? data.reportingDay.value
+          : this.reportingDay,
+      thresholdPercent: data.thresholdPercent.present
+          ? data.thresholdPercent.value
+          : this.thresholdPercent,
+      notificationId: data.notificationId.present
+          ? data.notificationId.value
+          : this.notificationId,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyAlertDelivery(')
+          ..write('reportingDay: $reportingDay, ')
+          ..write('thresholdPercent: $thresholdPercent, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('deliveredAt: $deliveredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(reportingDay, thresholdPercent, notificationId, deliveredAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyAlertDelivery &&
+          other.reportingDay == this.reportingDay &&
+          other.thresholdPercent == this.thresholdPercent &&
+          other.notificationId == this.notificationId &&
+          other.deliveredAt == this.deliveredAt);
+}
+
+class DailyAlertDeliveriesCompanion
+    extends UpdateCompanion<DailyAlertDelivery> {
+  final Value<String> reportingDay;
+  final Value<int> thresholdPercent;
+  final Value<int> notificationId;
+  final Value<DateTime> deliveredAt;
+  const DailyAlertDeliveriesCompanion({
+    this.reportingDay = const Value.absent(),
+    this.thresholdPercent = const Value.absent(),
+    this.notificationId = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+  });
+  DailyAlertDeliveriesCompanion.insert({
+    required String reportingDay,
+    required int thresholdPercent,
+    required int notificationId,
+    required DateTime deliveredAt,
+  }) : reportingDay = Value(reportingDay),
+       thresholdPercent = Value(thresholdPercent),
+       notificationId = Value(notificationId),
+       deliveredAt = Value(deliveredAt);
+  static Insertable<DailyAlertDelivery> custom({
+    Expression<String>? reportingDay,
+    Expression<int>? thresholdPercent,
+    Expression<int>? notificationId,
+    Expression<DateTime>? deliveredAt,
+  }) {
+    return RawValuesInsertable({
+      if (reportingDay != null) 'reporting_day': reportingDay,
+      if (thresholdPercent != null) 'threshold_percent': thresholdPercent,
+      if (notificationId != null) 'notification_id': notificationId,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+    });
+  }
+
+  DailyAlertDeliveriesCompanion copyWith({
+    Value<String>? reportingDay,
+    Value<int>? thresholdPercent,
+    Value<int>? notificationId,
+    Value<DateTime>? deliveredAt,
+  }) {
+    return DailyAlertDeliveriesCompanion(
+      reportingDay: reportingDay ?? this.reportingDay,
+      thresholdPercent: thresholdPercent ?? this.thresholdPercent,
+      notificationId: notificationId ?? this.notificationId,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (reportingDay.present) {
+      map['reporting_day'] = Variable<String>(reportingDay.value);
+    }
+    if (thresholdPercent.present) {
+      map['threshold_percent'] = Variable<int>(thresholdPercent.value);
+    }
+    if (notificationId.present) {
+      map['notification_id'] = Variable<int>(notificationId.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<DateTime>(deliveredAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyAlertDeliveriesCompanion(')
+          ..write('reportingDay: $reportingDay, ')
+          ..write('thresholdPercent: $thresholdPercent, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('deliveredAt: $deliveredAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2087,6 +2419,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ReassignmentItemsTable(this);
   late final $DailyAlertSettingsTable dailyAlertSettings =
       $DailyAlertSettingsTable(this);
+  late final $DailyAlertDeliveriesTable dailyAlertDeliveries =
+      $DailyAlertDeliveriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2097,6 +2431,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reassignmentOps,
     reassignmentItems,
     dailyAlertSettings,
+    dailyAlertDeliveries,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
