@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../features/networks/data/repositories/networks_repository.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
 
@@ -31,9 +32,10 @@ Future<ReassignResult?> showReassignSheet(
   return showModalBottomSheet<ReassignResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: NetScopeTokens.sheetTopBorderRadius,
     ),
     builder: (ctx) => _ReassignSheet(
       sessionIds: sessionIds,
@@ -74,8 +76,9 @@ class _ReassignSheetState extends State<_ReassignSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedNetworkId =
-        widget.networks.isNotEmpty ? widget.networks.first.id : _newNetworkValue;
+    _selectedNetworkId = widget.networks.isNotEmpty
+        ? widget.networks.first.id
+        : _newNetworkValue;
   }
 
   @override
@@ -114,8 +117,6 @@ class _ReassignSheetState extends State<_ReassignSheet> {
     });
 
     try {
-      // A new profile is created first; if the user cancels at the OS level it
-      // simply remains available for later use.
       if (_isNewNetwork) {
         final created = await widget.networksRepo.addNetwork(targetName);
         targetId = created.id;
@@ -162,14 +163,15 @@ class _ReassignSheetState extends State<_ReassignSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final count = widget.sessionIds.length;
 
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          20,
+          NetScopeTokens.pageHorizontalMargin,
           16,
-          20,
+          NetScopeTokens.pageHorizontalMargin,
           16 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: SingleChildScrollView(
@@ -179,21 +181,22 @@ class _ReassignSheetState extends State<_ReassignSheet> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.swap_horiz_rounded, color: Colors.teal),
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Reassign $count ${count == 1 ? 'session' : 'sessions'}',
-                      style: const TextStyle(
-                        fontSize: 16,
+                      style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   IconButton(
-                    onPressed: _applying
-                        ? null
-                        : () => Navigator.of(context).pop(),
+                    onPressed:
+                        _applying ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
                     tooltip: 'Cancel',
                   ),
@@ -203,7 +206,10 @@ class _ReassignSheetState extends State<_ReassignSheet> {
               Text(
                 'Only the network label changes. Download, upload, total '
                 'usage and timestamps stay exactly as measured.',
-                style: TextStyle(fontSize: 12, color: theme.hintColor, height: 1.35),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.35,
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -213,9 +219,13 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                     value: n.id,
                     // ignore: deprecated_member_use
                     groupValue: _selectedNetworkId,
-                    dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(n.name, style: const TextStyle(fontSize: 14)),
+                    title: Text(
+                      n.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 14,
+                      ),
+                    ),
                     // ignore: deprecated_member_use
                     onChanged: _applying
                         ? null
@@ -230,13 +240,14 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                 value: _newNetworkValue,
                 // ignore: deprecated_member_use
                 groupValue: _selectedNetworkId,
-                dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   widget.networks.isEmpty
                       ? 'Create a network'
                       : 'New network…',
-                  style: const TextStyle(fontSize: 14),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 14,
+                  ),
                 ),
                 // ignore: deprecated_member_use
                 onChanged: _applying
@@ -256,8 +267,6 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                     labelText: 'Network name',
                     hintText: 'e.g. Hostel WiFi',
                     errorText: _error,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
                   ),
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _apply(),
@@ -268,9 +277,8 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                 const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.error,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
                   ),
                 ),
               ],
@@ -281,13 +289,17 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                 child: FilledButton.icon(
                   onPressed: _applying ? null : _apply,
                   icon: _applying
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded),
-                  label: Text(_applying ? 'Applying…' : 'Confirm reassignment'),
+                  label:
+                      Text(_applying ? 'Applying…' : 'Confirm reassignment'),
                 ),
               ),
             ],

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/repositories/sessions_repository.dart';
 
@@ -19,269 +21,250 @@ class SessionCard extends StatelessWidget {
     this.onSelectionChanged,
   });
 
+  static Widget buildRecordTypePill(BuildContext context, SessionWithNetwork item) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    if (item.isManual) {
+      return const NetScopeBadge(
+        label: 'Manual',
+        role: NetScopeSemanticRole.analytics,
+        shape: NetScopeBadgeShape.pill,
+        tabularFigures: false,
+      );
+    }
+
+    if (item.isRecovered) {
+      // Recovered uses the tertiary cyan/teal container token in Stitch.
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.tertiaryContainer,
+          borderRadius: NetScopeTokens.pillBorderRadius,
+          border: Border.all(
+            color: colorScheme.tertiary.withValues(alpha: 0.35),
+            width: NetScopeTokens.hairlineBorderWidth,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 10,
+            vertical: 3,
+          ),
+          child: Text(
+            'Recovered',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
+      );
+    }
+
+    return const NetScopeBadge(
+      label: 'Measured',
+      role: NetScopeSemanticRole.monitoring,
+      shape: NetScopeBadgeShape.pill,
+      tabularFigures: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+    final textStyles = context.netScopeTextStyles;
+    final isDark = theme.brightness == Brightness.dark;
+
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
-    final startTimeStr = AppFormatters.formatTime(s.startTime);
-    final endTimeStr = AppFormatters.formatTime(s.endTime);
     final isUnassigned = s.networkId == null;
+    final hasValidDuration =
+        s.durationSeconds > 0 && (!item.isManual || item.hasExactTimestamps);
 
-    return Card(
-      elevation: 0,
+    final durationText =
+        hasValidDuration ? AppFormatters.formatDuration(duration) : 'Unknown';
+
+    final timeRangeText = hasValidDuration
+        ? '${AppFormatters.formatTime(s.startTime)} – '
+            '${AppFormatters.formatTime(s.endTime)}'
+        : (item.isManual && !item.hasExactTimestamps)
+            ? 'Date only'
+            : '${AppFormatters.formatTime(s.startTime)} – '
+                '${AppFormatters.formatTime(s.endTime)}';
+
+    final displayNetworkName = isUnassigned ? 'Unassigned' : item.networkName;
+
+    return NetScopeCard(
       margin: const EdgeInsets.only(bottom: 10),
-      color: selected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.25)
-          : colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected
-              ? colorScheme.primary
-              : colorScheme.outlineVariant.withValues(alpha: 0.4),
-          width: selected ? 1.5 : 1.0,
-        ),
+      selected: selected,
+      onTap: onTap,
+      backgroundColor: isDark
+          ? colorScheme.surfaceContainerLow
+          : colorScheme.surfaceContainerLowest,
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 14,
+        vertical: 13,
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Row 1: Checkbox + Network + Record-Type Pill + Duration ────
+          Row(
             children: [
-              // Row 1: Checkbox (if unassigned) + Network Name + Duration Pill
-              Row(
-                children: [
-                  if (onSelectionChanged != null) ...[
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Checkbox(
-                        value: selected,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (value) =>
-                            onSelectionChanged!(value ?? false),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Icon(
-                    isUnassigned
-                        ? Icons.help_outline_rounded
-                        : Icons.wifi_rounded,
-                    size: 16,
-                    color: isUnassigned
-                        ? colorScheme.onSurfaceVariant
-                        : Colors.indigo,
+              if (onSelectionChanged != null) ...[
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: selected,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (value) =>
+                        onSelectionChanged!(value ?? false),
                   ),
-                  // Measured / Manual / Recovered type badge
-                  if (item.isManual) ...[
-                    const SizedBox(width: 6),
-                    _RecordTypeBadge(
-                      label: 'Manual',
-                      color: Colors.teal,
-                    ),
-                  ] else if (item.isRecovered) ...[
-                    const SizedBox(width: 6),
-                    _RecordTypeBadge(
-                      label: 'Recovered',
-                      color: Colors.purple,
-                    ),
-                  ] else ...[
-                    const SizedBox(width: 6),
-                    _RecordTypeBadge(
-                      label: 'Measured',
-                      color: Colors.indigo,
-                    ),
-                  ],
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      item.networkName,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: isUnassigned
-                            ? colorScheme.onSurfaceVariant
-                            : colorScheme.onSurface,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Icon(
+                isUnassigned
+                    ? Icons.help_outline_rounded
+                    : Icons.wifi_rounded,
+                size: 17,
+                color: isUnassigned
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      displayNetworkName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Duration pill
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.teal.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.timer_outlined,
-                          size: 12,
-                          color: Colors.teal,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          (s.durationSeconds == 0 && !item.isManual)
-                              ? 'Unknown'
-                              : AppFormatters.formatDuration(duration),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.teal,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 10),
-
-              // Row 2: Prominent Total Metric & Time Range
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  // Total Usage primary hero
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.swap_vert_rounded,
-                        size: 18,
-                        color: Colors.purple,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        AppFormatters.formatBytes(s.totalBytes),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  // Time range (e.g., 10:15 AM – 11:30 AM)
-                  Text(
-                    '$startTimeStr – $endTimeStr',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-
-              // Row 3: Secondary Down / Up metrics in a subtle container
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    // Download
-                    Expanded(
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.arrow_downward_rounded,
-                            size: 14,
-                            color: Colors.blue,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Down: ${AppFormatters.formatBytes(s.downloadBytes)}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Upload
-                    Expanded(
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 14,
-                            color: Colors.orange,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Up: ${AppFormatters.formatBytes(s.uploadBytes)}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    buildRecordTypePill(context, item),
                   ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 92),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    durationText,
+                    style: textStyles.monoSm.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
 
-// ── Supporting widget ─────────────────────────────────────────────────────────
+          const SizedBox(height: 10),
 
-class _RecordTypeBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _RecordTypeBadge({required this.label, required this.color});
+          // ── Row 2: Prominent Total Metric & Time Range ─────────────────
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    AppFormatters.formatBytes(s.totalBytes),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: semantic.analytics,
+                    ).withTabularFigures(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: NetScopeTokens.spaceSm),
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    timeRangeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ).withTabularFigures(),
+                  ),
+                ),
+              ),
+            ],
+          ),
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-          letterSpacing: 0.1,
-        ),
+          const SizedBox(height: 8),
+
+          // ── Row 3: Inline Down & Up Metrics ────────────────────────────
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Down: ',
+                    style: textStyles.monoSm.copyWith(
+                      color: semantic.download,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    AppFormatters.formatBytes(s.downloadBytes),
+                    style: textStyles.monoSm.copyWith(
+                      color: semantic.download,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Up: ',
+                    style: textStyles.monoSm.copyWith(
+                      color: semantic.upload,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    AppFormatters.formatBytes(s.uploadBytes),
+                    style: textStyles.monoSm.copyWith(
+                      color: semantic.upload,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

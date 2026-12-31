@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../../../core/utils/formatters.dart';
+
 import '../../../../core/database/app_database.dart';
+import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../data/repositories/sessions_repository.dart';
 import 'manual_entry_sheet.dart';
+import 'session_card.dart';
 
 class SessionDetailsSheet extends StatelessWidget {
   final SessionWithNetwork item;
@@ -25,9 +28,10 @@ class SessionDetailsSheet extends StatelessWidget {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: NetScopeTokens.sheetTopBorderRadius,
       ),
       builder: (ctx) => SessionDetailsSheet(
         item: item,
@@ -42,393 +46,389 @@ class SessionDetailsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+    final textStyles = context.netScopeTextStyles;
+    final isDark = theme.brightness == Brightness.dark;
+
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
     final isUnassigned = s.networkId == null;
     final showTimes = item.hasExactTimestamps && s.durationSeconds > 0;
+    final classificationLabel = isUnassigned ? 'Unassigned' : item.networkName;
+
+    final (recordTypeLabel, recordTypeColor) = item.isManual
+        ? ('Manual Entry', semantic.analytics)
+        : item.isRecovered
+            ? ('Recovered Session', colorScheme.tertiary)
+            : ('Measured Session', semantic.monitoring);
+
+    final cardFill = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
+    final insetFill = isDark
+        ? colorScheme.surfaceContainer
+        : colorScheme.surfaceContainerLow;
+
+    final canEditOrDelete = item.isManual && sessionsRepository != null;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+            // ── Top Sheet Header Bar ──────────────────────────────────────
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
+              child: Row(
+                children: [
+                  _CircularSheetIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).pop(false),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Session Details',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: NetScopeTokens.spaceSm),
+                  SessionCard.buildRecordTypePill(context, item),
+                ],
               ),
             ),
+            Divider(
+              height: 1,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            ),
 
-            // Header: network title, icon, session ID, type badge
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isUnassigned
-                        ? colorScheme.surfaceContainerHighest
-                        : Colors.indigo.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    isUnassigned
-                        ? Icons.help_outline_rounded
-                        : Icons.wifi_rounded,
-                    color: isUnassigned
-                        ? colorScheme.onSurfaceVariant
-                        : Colors.indigo,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.networkName,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                NetScopeTokens.pageHorizontalMargin,
+                16,
+                NetScopeTokens.pageHorizontalMargin,
+                20,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── Recovered Interruption Notice (REL-05) ──────────────
+                  if (item.isRecovered) ...[
+                    Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      const SizedBox(height: 2),
-                      Row(
+                      decoration: BoxDecoration(
+                        color: semantic.warningContainer,
+                        borderRadius: NetScopeTokens.innerCardBorderRadius,
+                        border: Border.all(
+                          color: semantic.warning.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: semantic.onWarningContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Recovered across an unexpected monitoring interruption. '
+                              'Kept Unassigned because the exact network during the gap cannot be verified.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: semantic.onWarningContainer,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // ── Card 1: Total Usage + Network Chip + Down/Up Tiles ──
+                  NetScopeCard(
+                    backgroundColor: cardFill,
+                    padding: const EdgeInsetsDirectional.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Total Usage',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      AppFormatters.formatBytes(s.totalBytes),
+                                      style:
+                                          textStyles.displayLgMobile.copyWith(
+                                        fontSize: 28,
+                                        color: semantic.analytics,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${s.totalBytes} bytes',
+                                    style: textStyles.monoSm.copyWith(
+                                      fontSize: 10.5,
+                                      color: colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: NetScopeTokens.spaceSm),
+                            _DetailsNetworkChip(
+                              label: classificationLabel,
+                              isUnassigned: isUnassigned,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _DetailsDirectionTile(
+                                label: 'Download',
+                                formattedValue:
+                                    AppFormatters.formatBytes(s.downloadBytes),
+                                rawBytesText: '${s.downloadBytes} bytes',
+                                valueColor: semantic.download,
+                                backgroundColor: insetFill,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _DetailsDirectionTile(
+                                label: 'Upload',
+                                formattedValue:
+                                    AppFormatters.formatBytes(s.uploadBytes),
+                                rawBytesText: '${s.uploadBytes} bytes',
+                                valueColor: semantic.upload,
+                                backgroundColor: insetFill,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // ── Card 2: Structured 5-Row Metadata Card ──────────────
+                  NetScopeCard(
+                    backgroundColor: cardFill,
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _MetadataTableRow(
+                          label: 'Date',
+                          value: AppFormatters.formatDate(s.startTime),
+                        ),
+                        Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.65,
+                          ),
+                        ),
+                        _MetadataTableRow(
+                          label: 'Time Range',
+                          value: showTimes
+                              ? '${AppFormatters.formatTime(s.startTime)} – '
+                                  '${AppFormatters.formatTime(s.endTime)}'
+                              : 'Not recorded',
+                          useMono: showTimes,
+                        ),
+                        Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.65,
+                          ),
+                        ),
+                        _MetadataTableRow(
+                          label: 'Duration',
+                          value: showTimes
+                              ? AppFormatters.formatDuration(duration)
+                              : 'Unknown duration',
+                          useMono: showTimes,
+                        ),
+                        Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.65,
+                          ),
+                        ),
+                        _MetadataTableRow(
+                          label: 'Network Classification',
+                          value: classificationLabel,
+                        ),
+                        Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.65,
+                          ),
+                        ),
+                        _MetadataTableRow(
+                          label: 'Record Type',
+                          value: recordTypeLabel,
+                          valueColor: recordTypeColor,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ── Card 3: Notes (when present) ────────────────────────
+                  if (item.notes != null && item.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    NetScopeCard(
+                      backgroundColor: cardFill,
+                      padding: const EdgeInsetsDirectional.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Session #${s.id}',
-                            style: TextStyle(
-                              fontSize: 12,
+                            'Notes',
+                            style: theme.textTheme.labelMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          if (isUnassigned) ...[
-                            const SizedBox(width: 6),
-                            _Chip(
-                              label: 'Unassigned',
-                              color: Colors.deepOrange,
-                              background: Colors.orange.withValues(alpha: 0.15),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.notes!,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 14,
+                              color: colorScheme.onSurface,
+                              height: 1.4,
                             ),
-                          ],
-                          if (item.isManual) ...[
-                            const SizedBox(width: 6),
-                            _Chip(
-                              label: 'Manual',
-                              color: Colors.teal,
-                              background: Colors.teal.withValues(alpha: 0.12),
-                            ),
-                          ] else if (item.isRecovered) ...[
-                            const SizedBox(width: 6),
-                            _Chip(
-                              label: 'Recovered',
-                              color: Colors.purple,
-                              background:
-                                  Colors.purple.withValues(alpha: 0.12),
-                            ),
-                          ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => Navigator.of(context).pop(false),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Recovered Interruption Notice (REL-05) ────────────────────
-            if (item.isRecovered) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.amber.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: Colors.amber.shade900,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Recovered across an unexpected monitoring interruption. '
-                        'Kept Unassigned because the exact network during the gap cannot be verified.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.amber.shade900,
-                          height: 1.35,
-                        ),
-                      ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
 
-            // ── Hero Total Traffic Metric Card ─────────────────────────────
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.swap_vert_rounded,
-                        size: 18,
-                        color: Colors.purple,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Total Traffic',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      AppFormatters.formatBytes(s.totalBytes),
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 14),
+
+                  // ── Policy Footnote ─────────────────────────────────────
                   Text(
-                    '${s.totalBytes} bytes',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                    'Manual records can be edited or deleted. Measured and '
+                    'Recovered sessions are read-only and excluded from manual '
+                    'deletion.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.38,
                     ),
                   ),
-                ],
-              ),
-            ),
 
-            const SizedBox(height: 12),
+                  const SizedBox(height: 20),
 
-            // ── Secondary Breakdown: Download & Upload ─────────────────────
-            Card(
-              elevation: 0,
-              color: colorScheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Column(
-                  children: [
-                    _DetailRow(
-                      icon: Icons.arrow_downward_rounded,
-                      color: Colors.blue,
-                      label: 'Download',
-                      formatted: AppFormatters.formatBytes(s.downloadBytes),
-                      raw: '${s.downloadBytes} bytes',
-                    ),
-                    const Divider(height: 16),
-                    _DetailRow(
-                      icon: Icons.arrow_upward_rounded,
-                      color: Colors.orange,
-                      label: 'Upload',
-                      formatted: AppFormatters.formatBytes(s.uploadBytes),
-                      raw: '${s.uploadBytes} bytes',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Time & Duration Details ────────────────────────────────────
-            Card(
-              elevation: 0,
-              color: colorScheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Column(
-                  children: [
-                    if (!showTimes && !item.isManual) ...[
-                      const _TimeRow(
-                        icon: Icons.timer_off_outlined,
-                        color: Colors.grey,
-                        label: 'Duration',
-                        value: 'Unknown duration',
-                      ),
-                      const Divider(height: 16),
-                    ],
-                    if (showTimes) ...[
-                      _TimeRow(
-                        icon: Icons.timer_outlined,
-                        color: Colors.teal,
-                        label: 'Duration',
-                        value: AppFormatters.formatDuration(duration),
-                      ),
-                      const Divider(height: 16),
-                      _TimeRow(
-                        icon: Icons.play_arrow_outlined,
-                        color: Colors.green,
-                        label: 'Started',
-                        value: AppFormatters.formatDateTime(s.startTime),
-                      ),
-                      const Divider(height: 16),
-                      _TimeRow(
-                        icon: Icons.stop_circle_outlined,
-                        color: Colors.red,
-                        label: 'Ended',
-                        value: AppFormatters.formatDateTime(s.endTime),
-                      ),
-                    ] else ...[
-                      _TimeRow(
-                        icon: Icons.calendar_today_outlined,
-                        color: Colors.teal,
-                        label: 'Date',
-                        value: AppFormatters.formatDate(s.startTime.toLocal()),
-                      ),
-                      const Divider(height: 16),
-                      _TimeRow(
-                        icon: Icons.access_time_rounded,
-                        color: colorScheme.onSurfaceVariant,
-                        label: 'Time range',
-                        value: 'Not recorded',
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            // ── Notes (manual only) ────────────────────────────────────────
-            if (item.notes != null && item.notes!.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Card(
-                elevation: 0,
-                color: colorScheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.notes_rounded,
-                          size: 16,
-                          color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          item.notes!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurface,
+                  // ── Bottom Actions ──────────────────────────────────────
+                  if (canEditOrDelete)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final nav = Navigator.of(context);
+                              final edited = await ManualEntrySheet.showEdit(
+                                context,
+                                sessionsRepository: sessionsRepository!,
+                                networks: networks,
+                                editSession: s,
+                              );
+                              if (edited) nav.pop(true);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: cardFill,
+                              foregroundColor: colorScheme.onSurface,
+                              minimumSize: NetScopeTokens.minTouchTargetSize,
+                              side: BorderSide(
+                                color: colorScheme.outlineVariant,
+                                width: NetScopeTokens.hairlineBorderWidth,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: NetScopeTokens.buttonBorderRadius,
+                              ),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Edit Entry'),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 20),
-
-            // ── Actions ────────────────────────────────────────────────────
-            if (item.isManual && sessionsRepository != null) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final nav = Navigator.of(context);
-                        final edited = await ManualEntrySheet.showEdit(
-                          context,
-                          sessionsRepository: sessionsRepository!,
-                          networks: networks,
-                          editSession: s,
-                        );
-                        if (edited) nav.pop(true);
-                      },
-                      icon: const Icon(Icons.edit_rounded, size: 16),
-                      label: const Text('Edit'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _confirmDelete(context, sessionsRepository!),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: isDark
+                                  ? colorScheme.errorContainer
+                                  : colorScheme.errorContainer.withValues(
+                                      alpha: 0.72,
+                                    ),
+                              foregroundColor: colorScheme.onErrorContainer,
+                              minimumSize: NetScopeTokens.minTouchTargetSize,
+                              side: BorderSide(
+                                color: isDark
+                                    ? colorScheme.error.withValues(alpha: 0.5)
+                                    : colorScheme.error.withValues(alpha: 0.35),
+                                width: NetScopeTokens.hairlineBorderWidth,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: NetScopeTokens.buttonBorderRadius,
+                              ),
+                            ),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: isDark
+                                  ? colorScheme.onErrorContainer
+                                  : colorScheme.error,
+                            ),
+                            label: Text(
+                              'Delete',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: colorScheme.onErrorContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Close'),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          _confirmDelete(context, sessionsRepository!),
-                      icon: Icon(Icons.delete_outline_rounded,
-                          size: 16, color: colorScheme.error),
-                      label: Text('Delete',
-                          style: TextStyle(color: colorScheme.error)),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: colorScheme.error),
-                      ),
-                    ),
-                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-            ],
-
-            FilledButton.tonal(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Close'),
             ),
           ],
         ),
@@ -442,13 +442,15 @@ class SessionDetailsSheet extends StatelessWidget {
   ) async {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Entry'),
         content: const Text(
-            'This will permanently delete this manual usage entry. This cannot be undone.'),
+          'This will permanently delete this manual usage entry. This cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -456,8 +458,13 @@ class SessionDetailsSheet extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete',
-                style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(
+                color: colorScheme.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -479,116 +486,241 @@ class SessionDetailsSheet extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
+class _CircularSheetIconButton extends StatelessWidget {
   final IconData icon;
-  final Color color;
-  final String label;
-  final String formatted;
-  final String raw;
+  final String tooltip;
+  final VoidCallback onPressed;
 
-  const _DetailRow({
+  const _CircularSheetIconButton({
     required this.icon,
-    required this.color,
-    required this.label,
-    required this.formatted,
-    required this.raw,
+    required this.tooltip,
+    required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-        ),
-        const Spacer(),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              formatted,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: color,
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 22,
+        child: SizedBox(
+          width: NetScopeTokens.minTouchTarget,
+          height: NetScopeTokens.minTouchTarget,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colorScheme.outlineVariant,
+                  width: NetScopeTokens.hairlineBorderWidth,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 18,
+                color: colorScheme.onSurface,
               ),
             ),
-            Text(
-              raw,
-              style: TextStyle(
-                fontSize: 10,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _TimeRow extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+class _DetailsNetworkChip extends StatelessWidget {
+  final String label;
+  final bool isUnassigned;
+
+  const _DetailsNetworkChip({
+    required this.label,
+    required this.isUnassigned,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 140),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isDark
+              ? colorScheme.surfaceContainer
+              : colorScheme.surfaceContainerLowest,
+          borderRadius: NetScopeTokens.chipBorderRadius,
+          border: Border.all(
+            color: colorScheme.outlineVariant,
+            width: NetScopeTokens.hairlineBorderWidth,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 9,
+            vertical: 5,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isUnassigned
+                    ? Icons.help_outline_rounded
+                    : Icons.wifi_rounded,
+                size: 14,
+                color: isUnassigned
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.primary,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailsDirectionTile extends StatelessWidget {
+  final String label;
+  final String formattedValue;
+  final String rawBytesText;
+  final Color valueColor;
+  final Color backgroundColor;
+
+  const _DetailsDirectionTile({
+    required this.label,
+    required this.formattedValue,
+    required this.rawBytesText,
+    required this.valueColor,
+    required this.backgroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
+
+    return NetScopeCard.inset(
+      backgroundColor: backgroundColor,
+      showBorder: true,
+      borderColor: colorScheme.outlineVariant.withValues(alpha: 0.4),
+      padding: const EdgeInsetsDirectional.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              formattedValue,
+              style: textStyles.monoLg.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: valueColor,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            rawBytesText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textStyles.monoSm.copyWith(
+              fontSize: 10,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetadataTableRow extends StatelessWidget {
   final String label;
   final String value;
+  final Color? valueColor;
+  final bool useMono;
 
-  const _TimeRow({
-    required this.icon,
-    required this.color,
+  const _MetadataTableRow({
     required this.label,
     required this.value,
+    this.valueColor,
+    this.useMono = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-        ),
-      ],
-    );
-  }
-}
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
 
-class _Chip extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color background;
+    final valueStyle = useMono
+        ? textStyles.monoMd.copyWith(
+            fontWeight: FontWeight.w600,
+            color: valueColor ?? colorScheme.onSurface,
+          )
+        : theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: valueColor ?? colorScheme.onSurface,
+          );
 
-  const _Chip({
-    required this.label,
-    required this.color,
-    required this.background,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(4),
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 14,
+        vertical: 12,
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: NetScopeTokens.spaceSm),
+          Expanded(
+            flex: 6,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: valueStyle,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

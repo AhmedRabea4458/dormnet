@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/repositories/sessions_repository.dart';
 
-/// A modal bottom sheet for creating or editing a Manual Historical Usage Entry
+/// Modal bottom sheet for creating or editing a Manual Historical Usage Entry
 /// (MAN-04).
-///
-/// Call [ManualEntrySheet.showAdd] to open the creation form.
-/// Call [ManualEntrySheet.showEdit] to open the edit form pre-filled from an
-/// existing manual session.
 class ManualEntrySheet extends StatefulWidget {
   final SessionsRepository sessionsRepository;
   final List<Network> networks;
@@ -34,9 +31,10 @@ class ManualEntrySheet extends StatefulWidget {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: NetScopeTokens.sheetTopBorderRadius,
       ),
       builder: (_) => ManualEntrySheet(
         sessionsRepository: sessionsRepository,
@@ -55,9 +53,10 @@ class ManualEntrySheet extends StatefulWidget {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: NetScopeTokens.sheetTopBorderRadius,
       ),
       builder: (_) => ManualEntrySheet(
         sessionsRepository: sessionsRepository,
@@ -99,7 +98,6 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     super.initState();
     final edit = widget.editSession;
     if (edit != null) {
-      // Pre-fill from existing record
       _selectedDate = edit.startTime.toLocal();
       if (edit.hasExactTimestamps &&
           edit.startTime != edit.endTime &&
@@ -109,10 +107,11 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
         final localEnd = edit.endTime.toLocal();
         _endTime = TimeOfDay(hour: localEnd.hour, minute: localEnd.minute);
       }
-      _selectedNetworkId = edit.networkId;
+      _selectedNetworkId = widget.networks.any((n) => n.id == edit.networkId)
+          ? edit.networkId
+          : null;
       _notesController.text = edit.notes ?? '';
 
-      // Determine best unit for download / upload
       final dl = edit.downloadBytes;
       final ul = edit.uploadBytes;
       if (dl >= 1024 * 1024 * 1024) {
@@ -121,8 +120,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
             (dl / (1024 * 1024 * 1024)).toStringAsFixed(3);
       } else {
         _downloadUnit = 'MB';
-        _downloadController.text =
-            (dl / (1024 * 1024)).toStringAsFixed(2);
+        _downloadController.text = (dl / (1024 * 1024)).toStringAsFixed(2);
       }
       if (ul >= 1024 * 1024 * 1024) {
         _uploadUnit = 'GB';
@@ -130,16 +128,21 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
             (ul / (1024 * 1024 * 1024)).toStringAsFixed(3);
       } else {
         _uploadUnit = 'MB';
-        _uploadController.text =
-            (ul / (1024 * 1024)).toStringAsFixed(2);
+        _uploadController.text = (ul / (1024 * 1024)).toStringAsFixed(2);
       }
     } else {
       _selectedDate = DateTime.now();
     }
+    _notesController.addListener(_onNotesChanged);
+  }
+
+  void _onNotesChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _notesController.removeListener(_onNotesChanged);
     _downloadController.dispose();
     _uploadController.dispose();
     _notesController.dispose();
@@ -192,10 +195,11 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    // Both-or-neither check
     if ((_startTime == null) != (_endTime == null)) {
-      setState(() => _errorMessage =
-          'Provide both start and end times, or leave both empty.');
+      setState(
+        () => _errorMessage =
+            'Provide both start and end times, or leave both empty.',
+      );
       return;
     }
 
@@ -211,8 +215,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final ulBytes = _toBytes(_uploadController.text, _uploadUnit);
 
     if (dlBytes == 0 && ulBytes == 0) {
-      setState(() =>
-          _errorMessage = 'At least one of download or upload must be non-zero.');
+      setState(
+        () => _errorMessage =
+            'At least one of download or upload must be non-zero.',
+      );
       return;
     }
 
@@ -259,259 +265,416 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     }
   }
 
+  InputDecoration _fieldDecoration(
+    BuildContext context, {
+    String? hintText,
+    TextStyle? hintStyle,
+    EdgeInsetsGeometry? contentPadding,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final fill = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
+
+    return InputDecoration(
+      filled: true,
+      fillColor: fill,
+      hintText: hintText,
+      hintStyle: hintStyle,
+      counterText: '',
+      contentPadding: contentPadding ??
+          const EdgeInsetsDirectional.symmetric(
+            horizontal: 14,
+            vertical: 14,
+          ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
     final mediaQuery = MediaQuery.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final fieldFill = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
+
+    final validNetworkValue =
+        widget.networks.any((n) => n.id == _selectedNetworkId)
+            ? _selectedNetworkId
+            : null;
 
     return Padding(
       padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // ── Drag handle ────────────────────────────────────────
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-
-                // ── Title ──────────────────────────────────────────────
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.teal.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.edit_note_rounded,
-                          color: Colors.teal, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      _isEdit ? 'Edit Manual Entry' : 'Add Manual Usage',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).pop(false),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 4),
-                Text(
-                  'Record historical usage from before monitoring started.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Date ───────────────────────────────────────────────
-                _SectionLabel(label: 'Date', required: true),
-                const SizedBox(height: 6),
-                OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: Text(AppFormatters.formatDate(_selectedDate)),
-                  style: OutlinedButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Optional time range ────────────────────────────────
-                _SectionLabel(label: 'Time Range (optional)'),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _TimePickerButton(
-                        label: 'Start',
-                        time: _startTime,
-                        onTap: _pickStartTime,
-                        onClear: _startTime != null
-                            ? () => setState(() {
-                                  _startTime = null;
-                                  _endTime = null;
-                                })
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.arrow_forward_rounded,
-                        size: 16, color: Colors.grey),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _TimePickerButton(
-                        label: 'End',
-                        time: _endTime,
-                        onTap: _pickEndTime,
-                        onClear: _endTime != null
-                            ? () => setState(() {
-                                  _endTime = null;
-                                  _startTime = null;
-                                })
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
+                // ── Header Bar ──────────────────────────────────────────
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Provide both times or leave both empty.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Download ───────────────────────────────────────────
-                _SectionLabel(label: 'Download'),
-                const SizedBox(height: 6),
-                _UsageField(
-                  controller: _downloadController,
-                  unit: _downloadUnit,
-                  onUnitChanged: (u) => setState(() => _downloadUnit = u!),
-                ),
-
-                const SizedBox(height: 12),
-
-                // ── Upload ─────────────────────────────────────────────
-                _SectionLabel(label: 'Upload'),
-                const SizedBox(height: 6),
-                _UsageField(
-                  controller: _uploadController,
-                  unit: _uploadUnit,
-                  onUnitChanged: (u) => setState(() => _uploadUnit = u!),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Network ────────────────────────────────────────────
-                _SectionLabel(label: 'Network'),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<int?>(
-                  initialValue: _selectedNetworkId,
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    prefixIcon: const Icon(Icons.wifi_rounded, size: 18),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Unassigned'),
-                    ),
-                    ...widget.networks.map(
-                      (n) => DropdownMenuItem<int?>(
-                        value: n.id,
-                        child: Text(n.name),
-                      ),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => _selectedNetworkId = v),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Notes ──────────────────────────────────────────────
-                _SectionLabel(label: 'Notes (optional)'),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _notesController,
-                  maxLines: 2,
-                  maxLength: 200,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. "Morning usage before install"',
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    isDense: true,
-                  ),
-                ),
-
-                // ── Error message ──────────────────────────────────────
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.errorContainer
-                          .withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline_rounded,
-                            size: 16, color: colorScheme.error),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.error,
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 16, 10),
+                  child: Row(
+                    children: [
+                      Tooltip(
+                        message: 'Close',
+                        child: InkResponse(
+                          onTap: _saving
+                              ? null
+                              : () => Navigator.of(context).pop(false),
+                          radius: 22,
+                          child: SizedBox(
+                            width: NetScopeTokens.minTouchTarget,
+                            height: NetScopeTokens.minTouchTarget,
+                            child: Center(
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerLow,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colorScheme.outlineVariant,
+                                    width: NetScopeTokens.hairlineBorderWidth,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-
-                // ── Save button ────────────────────────────────────────
-                FilledButton.icon(
-                  onPressed: _saving ? null : _save,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _isEdit ? 'Edit Manual Usage' : 'Add Manual Usage',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                        )
-                      : const Icon(Icons.save_rounded, size: 18),
-                  label: Text(_isEdit ? 'Save Changes' : 'Save Entry'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                ),
+
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    NetScopeTokens.pageHorizontalMargin,
+                    16,
+                    NetScopeTokens.pageHorizontalMargin,
+                    24,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Record historical usage from before monitoring '
+                        'started. Manual entries are excluded from daily limit '
+                        'alerts.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.38,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // ── Date * ────────────────────────────────────────
+                      const _FieldLabel(label: 'Date', requiredField: true),
+                      const SizedBox(height: 6),
+                      Material(
+                        color: fieldFill,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: NetScopeTokens.inputBorderRadius,
+                          side: BorderSide(
+                            color: colorScheme.outlineVariant,
+                            width: NetScopeTokens.hairlineBorderWidth,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _saving ? null : _pickDate,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: NetScopeTokens.minTouchTarget,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.calendar_today_outlined,
+                                    size: 17,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      AppFormatters.formatDate(_selectedDate),
+                                      style:
+                                          theme.textTheme.bodyLarge?.copyWith(
+                                        fontSize: 14,
+                                        color: colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ── Time Range (optional) ─────────────────────────
+                      const _FieldLabel(label: 'Time Range (optional)'),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TimeInputField(
+                              placeholder: 'Start (e.g. 08:30 AM)',
+                              time: _startTime,
+                              fillColor: fieldFill,
+                              onTap: _saving ? null : _pickStartTime,
+                              onClear: (_startTime != null && !_saving)
+                                  ? () => setState(() {
+                                        _startTime = null;
+                                        _endTime = null;
+                                      })
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _TimeInputField(
+                              placeholder: 'End (e.g. 10:15 AM)',
+                              time: _endTime,
+                              fillColor: fieldFill,
+                              onTap: _saving ? null : _pickEndTime,
+                              onClear: (_endTime != null && !_saving)
+                                  ? () => setState(() {
+                                        _endTime = null;
+                                        _startTime = null;
+                                      })
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Provide both times or leave both empty (records '
+                        'Unknown duration).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11.5,
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ── Download ──────────────────────────────────────
+                      const _FieldLabel(label: 'Download'),
+                      const SizedBox(height: 6),
+                      _TrafficAmountRow(
+                        controller: _downloadController,
+                        unit: _downloadUnit,
+                        enabled: !_saving,
+                        decoration: _fieldDecoration(context, hintText: '0'),
+                        unitDecoration: _fieldDecoration(
+                          context,
+                          contentPadding:
+                              const EdgeInsetsDirectional.symmetric(
+                            horizontal: 12,
+                            vertical: 13,
+                          ),
+                        ),
+                        onUnitChanged: (u) {
+                          if (u != null) setState(() => _downloadUnit = u);
+                        },
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ── Upload ────────────────────────────────────────
+                      const _FieldLabel(label: 'Upload'),
+                      const SizedBox(height: 6),
+                      _TrafficAmountRow(
+                        controller: _uploadController,
+                        unit: _uploadUnit,
+                        enabled: !_saving,
+                        decoration: _fieldDecoration(context, hintText: '0'),
+                        unitDecoration: _fieldDecoration(
+                          context,
+                          contentPadding:
+                              const EdgeInsetsDirectional.symmetric(
+                            horizontal: 12,
+                            vertical: 13,
+                          ),
+                        ),
+                        onUnitChanged: (u) {
+                          if (u != null) setState(() => _uploadUnit = u);
+                        },
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ── Network ───────────────────────────────────────
+                      const _FieldLabel(label: 'Network'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<int?>(
+                        initialValue: validNetworkValue,
+                        isExpanded: true,
+                        dropdownColor: colorScheme.surfaceContainerLowest,
+                        borderRadius: NetScopeTokens.inputBorderRadius,
+                        icon: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        decoration: _fieldDecoration(context),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Unassigned'),
+                          ),
+                          ...widget.networks.map(
+                            (n) => DropdownMenuItem<int?>(
+                              value: n.id,
+                              child: Text(
+                                n.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (v) => setState(() => _selectedNetworkId = v),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ── Notes (optional) ──────────────────────────────
+                      const _FieldLabel(label: 'Notes (optional)'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _notesController,
+                        enabled: !_saving,
+                        minLines: 3,
+                        maxLines: 4,
+                        maxLength: 200,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 14,
+                        ),
+                        decoration: _fieldDecoration(
+                          context,
+                          hintText: 'e.g. "Morning usage before install"',
+                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          '${_notesController.text.length}/200',
+                          style: textStyles.monoSm.copyWith(
+                            fontSize: 11,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+
+                      // ── Validation Error Banner ───────────────────────
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.errorContainer.withValues(
+                              alpha: 0.6,
+                            ),
+                            borderRadius: NetScopeTokens.chipBorderRadius,
+                            border: Border.all(
+                              color: colorScheme.error.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: 17,
+                                color: colorScheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onErrorContainer,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 18),
+
+                      // ── Save Action ───────────────────────────────────
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: _saving
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colorScheme.onPrimary,
+                                ),
+                              )
+                            : const Icon(Icons.save_outlined, size: 18),
+                        label: Text(
+                          _isEdit ? 'Save Changes' : 'Save Entry',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -522,28 +685,32 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   }
 }
 
-// ── Supporting widgets ────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
+class _FieldLabel extends StatelessWidget {
   final String label;
-  final bool required;
-  const _SectionLabel({required this.label, this.required = false});
+  final bool requiredField;
+
+  const _FieldLabel({
+    required this.label,
+    this.requiredField = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return RichText(
       text: TextSpan(
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w700,
         ),
         children: [
           TextSpan(text: label),
-          if (required)
-            const TextSpan(
+          if (requiredField)
+            TextSpan(
               text: ' *',
-              style: TextStyle(color: Colors.red),
+              style: TextStyle(color: colorScheme.onSurface),
             ),
         ],
       ),
@@ -551,118 +718,161 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _TimePickerButton extends StatelessWidget {
-  final String label;
+class _TimeInputField extends StatelessWidget {
+  final String placeholder;
   final TimeOfDay? time;
-  final VoidCallback onTap;
+  final Color fillColor;
+  final VoidCallback? onTap;
   final VoidCallback? onClear;
 
-  const _TimePickerButton({
-    required this.label,
+  const _TimeInputField({
+    required this.placeholder,
     required this.time,
+    required this.fillColor,
     required this.onTap,
-    this.onClear,
+    required this.onClear,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final set = time != null;
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor:
-            set ? colorScheme.primaryContainer.withValues(alpha: 0.2) : null,
+    final textStyles = context.netScopeTextStyles;
+    final isSet = time != null;
+
+    return Material(
+      color: fillColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: NetScopeTokens.inputBorderRadius,
+        side: BorderSide(
+          color: isSet ? colorScheme.primary : colorScheme.outlineVariant,
+          width: NetScopeTokens.hairlineBorderWidth,
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Expanded(
-            child: Text(
-              set ? time!.format(context) : label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: set ? FontWeight.w600 : FontWeight.w400,
-                color: set ? colorScheme.primary : colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: NetScopeTokens.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isSet ? time!.format(context) : placeholder,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyles.monoSm.copyWith(
+                      fontSize: 12,
+                      fontWeight: isSet ? FontWeight.w600 : FontWeight.w400,
+                      color: isSet
+                          ? colorScheme.onSurface
+                          : colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.85,
+                            ),
+                    ),
+                  ),
+                ),
+                if (onClear != null) ...[
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onClear,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 15,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (onClear != null) ...[
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: onClear,
-              child: Icon(Icons.close_rounded,
-                  size: 14, color: colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _UsageField extends StatelessWidget {
+class _TrafficAmountRow extends StatelessWidget {
   final TextEditingController controller;
   final String unit;
+  final bool enabled;
+  final InputDecoration decoration;
+  final InputDecoration unitDecoration;
   final ValueChanged<String?> onUnitChanged;
 
-  const _UsageField({
+  const _TrafficAmountRow({
     required this.controller,
     required this.unit,
+    required this.enabled,
+    required this.decoration,
+    required this.unitDecoration,
     required this.onUnitChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: TextFormField(
             controller: controller,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            enabled: enabled,
+            style: textStyles.monoMd.copyWith(
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
             ],
-            decoration: InputDecoration(
-              hintText: '0',
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              isDense: true,
-            ),
+            decoration: decoration,
             validator: (v) {
-              // Both download and upload may be 0 individually; joint
-              // zero check is done in _save() after both are parsed.
               if (v == null || v.trim().isEmpty) return null;
               final d = double.tryParse(v.trim());
-              if (d == null || d < 0) return 'Enter a valid non-negative number';
+              if (d == null || d < 0) {
+                return 'Enter a valid non-negative number';
+              }
               return null;
             },
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         SizedBox(
-          width: 76,
+          width: 92,
           child: DropdownButtonFormField<String>(
             initialValue: unit,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 12),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              isDense: true,
+            dropdownColor: colorScheme.surfaceContainerLowest,
+            borderRadius: NetScopeTokens.inputBorderRadius,
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
             ),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+            decoration: unitDecoration,
             items: const [
               DropdownMenuItem(value: 'MB', child: Text('MB')),
               DropdownMenuItem(value: 'GB', child: Text('GB')),
             ],
-            onChanged: onUnitChanged,
+            onChanged: enabled ? onUnitChanged : null,
           ),
         ),
       ],

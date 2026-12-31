@@ -13,7 +13,7 @@ import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local
 /// Test double that returns controlled/duplicate sessions or throws on read.
 class _FakeAnalyticsDataSource extends AnalyticsLocalDataSource {
   final Future<List<Session>> Function() handler;
-  _FakeAnalyticsDataSource(AppDatabase db, this.handler) : super(db);
+  _FakeAnalyticsDataSource(super.db, this.handler);
 
   @override
   Future<List<Session>> getSessionsForAnalytics({

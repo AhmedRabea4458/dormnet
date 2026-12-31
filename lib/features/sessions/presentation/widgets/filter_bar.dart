@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/database/app_database.dart';
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../cubit/sessions_state.dart';
 
@@ -19,16 +21,26 @@ class HistoryFilterBar extends StatelessWidget {
     required this.onDateFilterChanged,
   });
 
-  Future<void> _handleDateSelection(BuildContext context, DateFilterType type) async {
+  Future<void> _handleDateSelection(
+    BuildContext context,
+    DateFilterType type,
+  ) async {
     if (type == DateFilterType.custom) {
       final now = DateTime.now();
       final picked = await showDateRangePicker(
         context: context,
         firstDate: DateTime(2020),
         lastDate: DateTime(now.year + 5),
-        initialDateRange: (dateFilter.customStart != null && dateFilter.customEnd != null)
-            ? DateTimeRange(start: dateFilter.customStart!, end: dateFilter.customEnd!)
-            : DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+        initialDateRange:
+            (dateFilter.customStart != null && dateFilter.customEnd != null)
+                ? DateTimeRange(
+                    start: dateFilter.customStart!,
+                    end: dateFilter.customEnd!,
+                  )
+                : DateTimeRange(
+                    start: now.subtract(const Duration(days: 7)),
+                    end: now,
+                  ),
       );
 
       if (picked != null) {
@@ -47,152 +59,274 @@ class HistoryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Column(
-          children: [
-            // Row 1: Network Filter
-            Row(
-              children: [
-                const Icon(Icons.wifi_rounded, size: 18, color: Colors.indigo),
-                const SizedBox(width: 8),
-                const Text(
-                  'Network:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final validNetworkValue = selectedNetworkId == null ||
+            selectedNetworkId == SessionsState.unassignedNetworkValue ||
+            networks.any((n) => n.id == selectedNetworkId)
+        ? selectedNetworkId
+        : null;
+
+    final fieldFill = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
+
+    Widget buildNetworkColumn() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Network',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: fieldFill,
+              borderRadius: NetScopeTokens.inputBorderRadius,
+              border: Border.all(
+                color: colorScheme.outlineVariant,
+                width: NetScopeTokens.hairlineBorderWidth,
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: NetScopeTokens.minTouchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: NetScopeTokens.spaceMd,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int?>(
-                      value: selectedNetworkId,
-                      isExpanded: true,
-                      isDense: true,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('All Networks'),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int?>(
+                    value: validNetworkValue,
+                    isExpanded: true,
+                    borderRadius: NetScopeTokens.inputBorderRadius,
+                    dropdownColor: colorScheme.surfaceContainerLowest,
+                    icon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text(
+                          'All Networks',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        ...networks.map(
-                          (net) => DropdownMenuItem<int?>(
-                            value: net.id,
-                            child: Text(net.name),
+                      ),
+                      ...networks.map(
+                        (net) => DropdownMenuItem<int?>(
+                          value: net.id,
+                          child: Text(
+                            net.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const DropdownMenuItem<int?>(
-                          value: SessionsState.unassignedNetworkValue,
-                          child: Text('Unassigned'),
-                        ),
-                      ],
-                      onChanged: onNetworkChanged,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const Divider(height: 12),
-
-            // Row 2: Date Filter
-            Row(
-              children: [
-                const Icon(Icons.calendar_today_rounded, size: 18, color: Colors.teal),
-                const SizedBox(width: 8),
-                const Text(
-                  'Period:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<DateFilterType>(
-                      value: dateFilter.type,
-                      isExpanded: true,
-                      isDense: true,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
                       ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: DateFilterType.allTime,
-                          child: Text('All Time'),
+                      const DropdownMenuItem<int?>(
+                        value: SessionsState.unassignedNetworkValue,
+                        child: Text(
+                          'Unassigned',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        DropdownMenuItem(
-                          value: DateFilterType.today,
-                          child: Text('Today'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.yesterday,
-                          child: Text('Yesterday'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.thisWeek,
-                          child: Text('This Week'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.last7Days,
-                          child: Text('Last 7 Days'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.last30Days,
-                          child: Text('Last 30 Days'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.thisMonth,
-                          child: Text('This Month'),
-                        ),
-                        DropdownMenuItem(
-                          value: DateFilterType.custom,
-                          child: Text('Custom Range...'),
-                        ),
-                      ],
-                      onChanged: (newType) {
-                        if (newType != null) {
-                          _handleDateSelection(context, newType);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            if (dateFilter.type == DateFilterType.custom &&
-                dateFilter.customStart != null &&
-                dateFilter.customEnd != null) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: InkWell(
-                  onTap: () => _handleDateSelection(context, DateFilterType.custom),
-                  child: Text(
-                    dateFilter.label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.teal,
-                      decoration: TextDecoration.underline,
-                    ),
+                      ),
+                    ],
+                    onChanged: onNetworkChanged,
                   ),
                 ),
               ),
-            ],
-          ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget buildPeriodColumn() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Period',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: fieldFill,
+              borderRadius: NetScopeTokens.inputBorderRadius,
+              border: Border.all(
+                color: colorScheme.outlineVariant,
+                width: NetScopeTokens.hairlineBorderWidth,
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: NetScopeTokens.minTouchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: NetScopeTokens.spaceMd,
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<DateFilterType>(
+                    value: dateFilter.type,
+                    isExpanded: true,
+                    borderRadius: NetScopeTokens.inputBorderRadius,
+                    dropdownColor: colorScheme.surfaceContainerLowest,
+                    icon: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: DateFilterType.allTime,
+                        child: Text(
+                          'All Time',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.today,
+                        child: Text(
+                          'Today',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.yesterday,
+                        child: Text(
+                          'Yesterday',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.thisWeek,
+                        child: Text(
+                          'This Week',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.last7Days,
+                        child: Text(
+                          'Last 7 Days',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.last30Days,
+                        child: Text(
+                          'Last 30 Days',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.thisMonth,
+                        child: Text(
+                          'This Month',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: DateFilterType.custom,
+                        child: Text(
+                          'Custom Range...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    onChanged: (newType) {
+                      if (newType != null) {
+                        _handleDateSelection(context, newType);
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 250) {
+              return Column(
+                children: [
+                  buildNetworkColumn(),
+                  const SizedBox(height: NetScopeTokens.spaceSm),
+                  buildPeriodColumn(),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: buildNetworkColumn()),
+                const SizedBox(width: 10),
+                Expanded(child: buildPeriodColumn()),
+              ],
+            );
+          },
         ),
-      ),
+        if (dateFilter.type == DateFilterType.custom &&
+            dateFilter.customStart != null &&
+            dateFilter.customEnd != null) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: InkWell(
+              onTap: () =>
+                  _handleDateSelection(context, DateFilterType.custom),
+              borderRadius: NetScopeTokens.smallBorderRadius,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  dateFilter.label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
-

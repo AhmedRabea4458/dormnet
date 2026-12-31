@@ -17,10 +17,17 @@ class UsageOverviewData {
 }
 
 class DailyUsage {
-  final DateTime date; // local midnight
+  final DateTime date; // reporting-day midnight
   final int totalBytes;
+  final int downloadBytes;
+  final int uploadBytes;
 
-  const DailyUsage({required this.date, required this.totalBytes});
+  const DailyUsage({
+    required this.date,
+    required this.totalBytes,
+    this.downloadBytes = 0,
+    this.uploadBytes = 0,
+  });
 }
 
 /// Aggregate of every session that matches a Usage Analysis filter.

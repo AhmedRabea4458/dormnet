@@ -4,8 +4,6 @@ import '../../data/repositories/networks_repository.dart';
 import '../cubit/networks_cubit.dart';
 
 class AddNetworkDialog extends StatefulWidget {
-  /// Feature state manager: the save goes through
-  /// [NetworksCubit.addNetwork], which validates and refreshes the list.
   final NetworksCubit networksCubit;
   final String? initialName;
 
@@ -70,8 +68,6 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
         });
       }
     } catch (e) {
-      // The raw driver message is long and truncated in the dialog, so it is
-      // logged instead of shown to the user.
       debugPrint('Add network failed: $e');
       if (mounted) {
         setState(() {
@@ -84,15 +80,21 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return AlertDialog(
+      scrollable: true,
       title: const Text('Add Wi-Fi Network'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Enter a name to identify this network profile (e.g. Dorm WiFi, Library).',
-            style: TextStyle(fontSize: 13, color: Colors.grey),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -104,7 +106,6 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
               labelText: 'Network Name',
               hintText: 'e.g. Dorm WiFi',
               errorText: _errorText,
-              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _handleSave(),
           ),
@@ -118,12 +119,12 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
         FilledButton(
           onPressed: _isSaving ? null : _handleSave,
           child: _isSaving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: colorScheme.onPrimary,
                   ),
                 )
               : const Text('Save'),

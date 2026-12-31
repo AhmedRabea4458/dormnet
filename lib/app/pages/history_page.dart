@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../core/theme/netscope_design_system.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/reporting_time.dart';
 import '../../features/analytics/presentation/widgets/usage_analysis_tab.dart';
 import '../../features/networks/data/repositories/networks_repository.dart';
 import '../../features/sessions/data/repositories/reassignment_repository.dart';
+import '../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../features/sessions/presentation/cubit/sessions_cubit.dart';
 import '../../features/sessions/presentation/cubit/sessions_state.dart';
 import '../../features/sessions/presentation/widgets/classification_changes_sheet.dart';
@@ -13,7 +17,6 @@ import '../../features/sessions/presentation/widgets/manual_entry_sheet.dart';
 import '../../features/sessions/presentation/widgets/reassign_sheet.dart';
 import '../../features/sessions/presentation/widgets/session_card.dart';
 import '../../features/sessions/presentation/widgets/session_details_sheet.dart';
-import '../../features/sessions/data/repositories/sessions_repository.dart';
 import '../service_locator.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -37,11 +40,9 @@ class _HistoryPageState extends State<HistoryPage> {
   late final NetworksRepository _networksRepo;
   late final ReassignmentRepository _reassignmentRepo;
 
-  /// Session list, filters, selection and error state live in the feature
-  /// cubit; this screen renders them and forwards user actions. The
-  /// repositories are kept here because the sheets take them directly.
   late final SessionsCubit _sessionsCubit;
   StreamSubscription<SessionsState>? _sessionsSubscription;
+  ThemeModeController? _themeController;
 
   @override
   void initState() {
@@ -50,6 +51,10 @@ class _HistoryPageState extends State<HistoryPage> {
     _networksRepo = widget.networksRepository ?? getIt<NetworksRepository>();
     _reassignmentRepo =
         widget.reassignmentRepository ?? getIt<ReassignmentRepository>();
+
+    if (getIt.isRegistered<ThemeModeController>()) {
+      _themeController = getIt<ThemeModeController>();
+    }
 
     _sessionsCubit = (widget.sessionsRepository != null ||
             widget.networksRepository != null ||
@@ -108,8 +113,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
       _sessionsCubit.clearSelection();
 
-      // Show the SnackBar before the refresh so its timer starts immediately.
-      // Replace (not queue behind) any SnackBar still on screen.
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       messenger.removeCurrentSnackBar();
@@ -118,16 +121,11 @@ class _HistoryPageState extends State<HistoryPage> {
           content: Text(
             'Reassigned $count session${count > 1 ? 's' : ''} to $netName.',
           ),
-          // Flutter 3.41 defaults `persist` to `action != null`, which keeps a
-          // SnackBar with an Undo action on screen until it is dismissed.
           persist: false,
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () async {
-              // Guard: one undo at a time — the cubit ignores a tap that
-              // arrives while an earlier undo is still running, and rethrows
-              // repository failures (e.g. already undone) for this handler.
               try {
                 final restored = await _sessionsCubit.undo(opId);
                 if (restored == null || !mounted) return;
@@ -151,25 +149,71 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final sessionsState = _sessionsCubit.state;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Session History'),
-          centerTitle: true,
+          centerTitle: false,
+          titleSpacing: NetScopeTokens.pageHorizontalMargin,
           actions: [
-            IconButton(
-              icon: const Icon(Icons.history_rounded),
+            _HistoryCircularAction(
               tooltip: 'Classification changes',
+              icon: Icons.history_rounded,
               onPressed: () =>
                   ClassificationChangesSheet.show(context, _reassignmentRepo),
             ),
+            if (_themeController != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: NetScopeTokens.spaceSm,
+                ),
+                child: _HistoryThemeMenuButton(controller: _themeController!),
+              )
+            else
+              const SizedBox(width: NetScopeTokens.spaceSm),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.list_alt_rounded), text: 'Sessions'),
-              Tab(icon: Icon(Icons.analytics_outlined), text: 'Usage Analysis'),
+          bottom: TabBar(
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorWeight: 2,
+            dividerColor: colorScheme.outlineVariant,
+            tabs: const [
+              Tab(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.list_alt_rounded, size: 17),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Sessions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Tab(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bar_chart_rounded, size: 17),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Usage Analysis',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -183,9 +227,13 @@ class _HistoryPageState extends State<HistoryPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Filter bar
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        NetScopeTokens.pageHorizontalMargin,
+                        12,
+                        NetScopeTokens.pageHorizontalMargin,
+                        8,
+                      ),
                       child: HistoryFilterBar(
                         networks: sessionsState.networks,
                         selectedNetworkId: sessionsState.selectedNetworkId,
@@ -197,44 +245,48 @@ class _HistoryPageState extends State<HistoryPage> {
                       ),
                     ),
 
-                    // Multi-select banner when unassigned sessions are selected
                     if (sessionsState.selectedSessionIds.isNotEmpty)
                       Container(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                        color: colorScheme.primaryContainer,
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: NetScopeTokens.pageHorizontalMargin,
                           vertical: 8,
                         ),
-                        child: Row(
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: NetScopeTokens.spaceSm,
+                          runSpacing: NetScopeTokens.spaceXs,
                           children: [
                             Text(
                               '${sessionsState.selectedSessionIds.length} unassigned selected',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onPrimaryContainer,
                               ),
                             ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: _sessionsCubit.clearSelection,
-                              child: const Text('Clear'),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: _openReassignSheet,
-                              icon: const Icon(
-                                Icons.drive_file_move_outlined,
-                                size: 18,
-                              ),
-                              label: const Text('Reassign'),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: _sessionsCubit.clearSelection,
+                                  child: const Text('Clear'),
+                                ),
+                                const SizedBox(width: 8),
+                                FilledButton.icon(
+                                  onPressed: _openReassignSheet,
+                                  icon: const Icon(
+                                    Icons.drive_file_move_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Reassign'),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
 
-                    // Content Area
                     Expanded(child: _buildBody(sessionsState)),
                   ],
                 ),
@@ -244,6 +296,12 @@ class _HistoryPageState extends State<HistoryPage> {
             // Tab 2: Usage Analysis
             UsageAnalysisTab(
               networks: sessionsState.networks,
+              refreshToken: Object.hash(
+                sessionsState.sessions.length,
+                sessionsState.sessions.firstOrNull?.session.id,
+                sessionsState.sessions.firstOrNull?.session.totalBytes,
+                sessionsState.sessions.firstOrNull?.session.networkId,
+              ),
             ),
           ],
         ),
@@ -252,6 +310,9 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildBody(SessionsState state) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -265,16 +326,15 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               Icon(
                 Icons.error_outline_rounded,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
+                size: 44,
+                color: colorScheme.error,
               ),
               const SizedBox(height: 12),
               Text(
                 state.errorMessage!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 14,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colorScheme.error,
                 ),
               ),
               const SizedBox(height: 16),
@@ -291,7 +351,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (state.sessions.isEmpty) {
       if (state.hasActiveFilter) {
-        // Empty state when filters return no results
         return Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -300,19 +359,24 @@ class _HistoryPageState extends State<HistoryPage> {
               children: [
                 Icon(
                   Icons.filter_alt_off_rounded,
-                  size: 52,
-                  color: Colors.grey.withValues(alpha: 0.6),
+                  size: 48,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'No sessions match your filters',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Try choosing a different network or date range.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.tonalIcon(
@@ -326,7 +390,6 @@ class _HistoryPageState extends State<HistoryPage> {
         );
       }
 
-      // Empty state when no sessions exist at all
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -335,19 +398,24 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               Icon(
                 Icons.history_toggle_off_rounded,
-                size: 56,
-                color: Colors.grey.withValues(alpha: 0.6),
+                size: 52,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'No sessions recorded yet',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Start and stop a session on the Dashboard to see your traffic history here.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -359,61 +427,91 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildGroupedSessionsList(SessionsState state) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
 
-    // Build flat list of items: either a header (String) or a SessionWithNetwork
+    final nowCairo = ReportingTime.reportingDay(DateTime.now());
+    final yesterdayCairo = DateTime(
+      nowCairo.year,
+      nowCairo.month,
+      nowCairo.day - 1,
+    );
+
+    // Precompute daily totals per group in the visible filtered list.
+    final Map<DateTime, int> dayTotals = {};
+    for (final item in state.sessions) {
+      final day = ReportingTime.reportingDay(item.session.startTime);
+      dayTotals[day] = (dayTotals[day] ?? 0) + item.session.totalBytes;
+    }
+
     final listItems = <Object>[];
     DateTime? lastDate;
 
     for (final item in state.sessions) {
-      final sDate = item.session.startTime.toLocal();
-      final sessionDay = DateTime(sDate.year, sDate.month, sDate.day);
+      final sessionDay = ReportingTime.reportingDay(item.session.startTime);
 
       if (lastDate == null || !lastDate.isAtSameMomentAs(sessionDay)) {
-        String header;
-        if (sessionDay.isAtSameMomentAs(today)) {
-          header = 'Today';
-        } else if (sessionDay.isAtSameMomentAs(yesterday)) {
-          header = 'Yesterday';
+        final formattedDate = AppFormatters.formatDate(
+          item.session.startTime,
+        );
+        final String title;
+        if (sessionDay.isAtSameMomentAs(nowCairo)) {
+          title = 'Today — $formattedDate';
+        } else if (sessionDay.isAtSameMomentAs(yesterdayCairo)) {
+          title = 'Yesterday — $formattedDate';
         } else {
-          header = AppFormatters.formatDate(sessionDay);
+          title = formattedDate;
         }
-        listItems.add(header);
+        listItems.add(
+          _DaySectionHeader(
+            title: title,
+            totalBytes: dayTotals[sessionDay] ?? 0,
+          ),
+        );
         lastDate = sessionDay;
       }
       listItems.add(item);
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NetScopeTokens.pageHorizontalMargin,
+        4,
+        NetScopeTokens.pageHorizontalMargin,
+        88,
+      ),
       itemCount: listItems.length,
       itemBuilder: (context, index) {
         final entry = listItems[index];
 
-        if (entry is String) {
+        if (entry is _DaySectionHeader) {
           return Padding(
-            padding: EdgeInsets.only(
-              top: index == 0 ? 4 : 14,
+            padding: EdgeInsetsDirectional.only(
+              top: index == 0 ? 4 : 12,
               bottom: 8,
-              left: 2,
+              start: 2,
+              end: 2,
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 13,
-                  color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Text(
+                    entry.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: NetScopeTokens.spaceSm),
                 Text(
-                  entry,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                    color: Theme.of(context).colorScheme.primary,
+                  AppFormatters.formatBytes(entry.totalBytes),
+                  style: textStyles.monoSm.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -423,7 +521,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
         final item = entry as SessionWithNetwork;
         final isUnassigned = item.session.networkId == null;
-        // Manual records are not reassignable via multi-select.
         final canSelect = isUnassigned && !item.isManual;
 
         return SessionCard(
@@ -432,18 +529,184 @@ class _HistoryPageState extends State<HistoryPage> {
           onSelectionChanged: canSelect
               ? (val) => _sessionsCubit.setSessionSelected(item.session.id, val)
               : null,
-          onTap: () {
+          onTap: () async {
             if (state.selectedSessionIds.isNotEmpty && canSelect) {
               _sessionsCubit.toggleSessionSelected(item.session.id);
             } else {
-              SessionDetailsSheet.show(
+              final changed = await SessionDetailsSheet.show(
                 context,
                 item,
                 sessionsRepository: _sessionsRepo,
                 networks: _sessionsCubit.state.networks,
               );
+              if (changed && mounted) {
+                await _sessionsCubit.fetch();
+              }
             }
           },
+        );
+      },
+    );
+  }
+}
+
+class _DaySectionHeader {
+  final String title;
+  final int totalBytes;
+
+  const _DaySectionHeader({
+    required this.title,
+    required this.totalBytes,
+  });
+}
+
+class _HistoryCircularAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _HistoryCircularAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 22,
+        child: SizedBox(
+          width: NetScopeTokens.minTouchTarget,
+          height: NetScopeTokens.minTouchTarget,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colorScheme.outlineVariant,
+                  width: NetScopeTokens.hairlineBorderWidth,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 19,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryThemeMenuButton extends StatelessWidget {
+  final ThemeModeController controller;
+
+  const _HistoryThemeMenuButton({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    PopupMenuItem<ThemeMode> buildItem(
+      ThemeMode mode,
+      String label,
+      IconData icon,
+    ) {
+      final selected = controller.themeMode == mode;
+      return PopupMenuItem<ThemeMode>(
+        value: mode,
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color:
+                  selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color:
+                      selected ? colorScheme.primary : colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_rounded,
+                size: 18,
+                color: colorScheme.primary,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return PopupMenuButton<ThemeMode>(
+          tooltip: 'Theme appearance',
+          initialValue: controller.themeMode,
+          onSelected: controller.setThemeMode,
+          padding: EdgeInsets.zero,
+          position: PopupMenuPosition.under,
+          itemBuilder: (ctx) => [
+            buildItem(
+              ThemeMode.system,
+              'System default',
+              Icons.brightness_auto_rounded,
+            ),
+            buildItem(
+              ThemeMode.light,
+              'Light',
+              Icons.light_mode_outlined,
+            ),
+            buildItem(
+              ThemeMode.dark,
+              'Dark',
+              Icons.dark_mode_outlined,
+            ),
+          ],
+          child: SizedBox(
+            width: NetScopeTokens.minTouchTarget,
+            height: NetScopeTokens.minTouchTarget,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colorScheme.outlineVariant,
+                    width: NetScopeTokens.hairlineBorderWidth,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.contrast_rounded,
+                  size: 19,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -489,7 +752,7 @@ class _AddManualEntryFabState extends State<_AddManualEntryFab> {
     if (!onSessionsTab) return const SizedBox.shrink();
     return FloatingActionButton.extended(
       onPressed: widget.onTap,
-      icon: const Icon(Icons.add_rounded),
+      icon: const Icon(Icons.add_rounded, size: 20),
       label: const Text('Add Usage'),
       tooltip: 'Add manual historical usage entry',
     );

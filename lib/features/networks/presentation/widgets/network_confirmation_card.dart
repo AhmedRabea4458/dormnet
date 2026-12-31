@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../domain/entities/wifi_detection.dart';
 
 class NetworkConfirmationCard extends StatelessWidget {
@@ -18,10 +19,11 @@ class NetworkConfirmationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.netScopeColors;
     final matched = detection.matchedNetwork;
-    final title = matched != null
-        ? 'Saved network detected'
-        : 'New network detected';
+    final title =
+        matched != null ? 'Saved network detected' : 'New network detected';
 
     final description = matched != null
         ? '“${detection.ssid}” matches your saved profile “${matched.name}”. '
@@ -29,61 +31,59 @@ class NetworkConfirmationCard extends StatelessWidget {
         : '“${detection.ssid}” is not saved yet. Add it and use it for this '
             'session? Traffic measured so far stays Unassigned.';
 
-    return Card(
-      elevation: 1,
-      color: Colors.amber.withValues(alpha: 0.10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.amber.withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.notification_important_rounded,
-                  size: 20,
-                  color: Colors.orange,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+    return NetScopeCard(
+      backgroundColor: semantic.warningContainer.withValues(alpha: 0.55),
+      borderColor: semantic.warning.withValues(alpha: 0.45),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.notification_important_rounded,
+                size: 20,
+                color: semantic.warning,
+              ),
+              const SizedBox(width: NetScopeTokens.spaceSm),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: semantic.onWarningContainer,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: NetScopeTokens.spaceSm),
+          Text(
+            description,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: semantic.onWarningContainer,
+              height: 1.35,
             ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              style: const TextStyle(fontSize: 13, height: 1.35),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: isBusy ? null : onKeepUnassigned,
-                  child: const Text('Keep unassigned'),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: NetScopeTokens.spaceSm,
+            runSpacing: NetScopeTokens.spaceXs,
+            children: [
+              TextButton(
+                onPressed: isBusy ? null : onKeepUnassigned,
+                child: const Text('Keep unassigned'),
+              ),
+              FilledButton(
+                onPressed: isBusy ? null : onConfirm,
+                child: Text(
+                  matched != null ? 'Use “${matched.name}”' : 'Add & use',
                 ),
-                const SizedBox(width: 4),
-                FilledButton(
-                  onPressed: isBusy ? null : onConfirm,
-                  child: Text(
-                    matched != null ? 'Use “${matched.name}”' : 'Add & use',
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

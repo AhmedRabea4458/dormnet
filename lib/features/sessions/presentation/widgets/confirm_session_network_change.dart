@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 /// Changing the classification while monitoring splits the running session, so
 /// it is a deliberate decision: traffic measured so far keeps the previous
 /// classification and only new traffic is recorded under [nextLabel].
-///
-/// Returns true only when the user explicitly confirmed the change.
 Future<bool> confirmSessionNetworkChange(
   BuildContext context, {
   required String currentLabel,
@@ -16,7 +14,9 @@ Future<bool> confirmSessionNetworkChange(
     context: context,
     builder: (ctx) {
       final theme = Theme.of(ctx);
+      final colorScheme = theme.colorScheme;
       return AlertDialog(
+        scrollable: true,
         title: const Text('Change session network?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -24,22 +24,27 @@ Future<bool> confirmSessionNetworkChange(
           children: [
             Text(
               'Traffic measured so far stays recorded as “$currentLabel”.',
-              style: const TextStyle(height: 1.4),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
               'New traffic is recorded as “$nextLabel”. Monitoring keeps '
               'running.',
-              style: const TextStyle(height: 1.4),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
               'Only one network can be active at a time, so history gets a '
               'separate entry for each part.',
-              style: TextStyle(
-                fontSize: 12,
+              style: theme.textTheme.bodySmall?.copyWith(
                 height: 1.35,
-                color: theme.hintColor,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ],

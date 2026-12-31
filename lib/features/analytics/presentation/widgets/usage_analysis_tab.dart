@@ -1,26 +1,31 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../../../../app/service_locator.dart';
 import '../../../../core/database/app_database.dart';
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/widgets/usage_bar_chart.dart';
 import '../../domain/repositories/analytics_repository.dart';
 import '../cubit/usage_analysis_cubit.dart';
 import '../cubit/usage_analysis_state.dart';
 
-/// Usage Analysis tab: aggregates every matching session (not just the latest
-/// one) over a device-local date range and an optional network filter.
+/// Usage Analysis tab: aggregates completed sessions across a reporting-day
+/// period (`Daily`, `Weekly`, `Monthly`, `All Time`, or `Custom Range`) and an
+/// optional network filter, rendering Total, Download, Upload, session count,
+/// source attribution breakdown, and a stacked Download/Upload daily bar chart.
 class UsageAnalysisTab extends StatefulWidget {
   final AnalyticsRepository? analyticsRepository;
   final List<Network> networks;
+  final Object? refreshToken;
 
   const UsageAnalysisTab({
     super.key,
     this.analyticsRepository,
     required this.networks,
+    this.refreshToken,
   });
 
   @override
@@ -28,16 +33,13 @@ class UsageAnalysisTab extends StatefulWidget {
 }
 
 class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
-  static const _periods = [
-    DateFilterType.today,
-    DateFilterType.thisWeek,
-    DateFilterType.thisMonth,
-    DateFilterType.custom,
+  static const List<(DateFilterType, String)> _primarySegments = [
+    (DateFilterType.today, 'Daily'),
+    (DateFilterType.thisWeek, 'Weekly'),
+    (DateFilterType.thisMonth, 'Monthly'),
+    (DateFilterType.allTime, 'All Time'),
   ];
 
-  /// Filters, aggregates and load/error state live in the feature cubit;
-  /// this widget only renders them and forwards user actions. The tab owns
-  /// its cubit because it is self-contained inside the History screen.
   late final UsageAnalysisCubit _cubit;
   StreamSubscription<UsageAnalysisState>? _cubitSubscription;
 
@@ -51,6 +53,14 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
       if (mounted) setState(() {});
     });
     _cubit.load();
+  }
+
+  @override
+  void didUpdateWidget(covariant UsageAnalysisTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _cubit.load();
+    }
   }
 
   @override
@@ -85,15 +95,6 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     );
   }
 
-  Future<void> _handlePeriodChanged(DateFilterType? type) async {
-    if (type == null) return;
-    if (type == DateFilterType.custom) {
-      await _pickCustomRange();
-      return;
-    }
-    await _cubit.changeDateFilter(DateFilterValue(type: type));
-  }
-
   String get _networkLabel {
     final networkFilter = _cubit.state.networkFilter;
     if (networkFilter == UsageAnalysisState.unassignedNetworkValue) {
@@ -118,416 +119,465 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+    final textStyles = context.netScopeTextStyles;
+    final isDark = theme.brightness == Brightness.dark;
     final state = _cubit.state;
 
     final hasActiveFilter = state.networkFilter != null ||
         state.filter.type != DateFilterType.thisWeek;
     final isEmptyData = state.data.sessionCount == 0;
 
+    final validNetworkValue = state.networkFilter == null ||
+            state.networkFilter == UsageAnalysisState.unassignedNetworkValue ||
+            widget.networks.any((n) => n.id == state.networkFilter)
+        ? state.networkFilter
+        : null;
+
+    final fieldFill = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surfaceContainerLowest;
+
     return RefreshIndicator(
       onRefresh: _cubit.load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          NetScopeTokens.pageHorizontalMargin,
+          12,
+          NetScopeTokens.pageHorizontalMargin,
+          24,
+        ),
         children: [
-          // ── Filters ────────────────────────────────────────────────
-          Card(
-            elevation: 0,
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today_rounded,
-                          size: 18, color: Colors.teal),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Period:',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<DateFilterType>(
-                            value: state.filter.type,
-                            isExpanded: true,
-                            isDense: true,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colorScheme.onSurface,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            items: [
-                              for (final type in _periods)
-                                DropdownMenuItem(
-                                  value: type,
-                                  child: Text(
-                                    type == DateFilterType.custom
-                                        ? 'Custom Range…'
-                                        : DateFilterValue(type: type).label,
-                                  ),
-                                ),
-                            ],
-                            onChanged: _handlePeriodChanged,
-                          ),
-                        ),
-                      ),
-                    ],
+          // ── 1. Segmented Period Bar: Daily | Weekly | Monthly | All Time ─
+          _AnalysisPeriodSegmentedBar(
+            selectedType: state.filter.type,
+            segments: _primarySegments,
+            onSelected: (type) =>
+                _cubit.changeDateFilter(DateFilterValue(type: type)),
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── 2. Network Filter Dropdown + Custom Date Range Picker ───────
+          Row(
+            children: [
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: fieldFill,
+                    borderRadius: NetScopeTokens.inputBorderRadius,
+                    border: Border.all(
+                      color: colorScheme.outlineVariant,
+                      width: NetScopeTokens.hairlineBorderWidth,
+                    ),
                   ),
-                  const Divider(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.wifi_rounded,
-                          size: 18, color: Colors.indigo),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Network:',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: NetScopeTokens.minTouchTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: NetScopeTokens.spaceMd,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<int?>(
-                            value: state.networkFilter,
-                            isExpanded: true,
-                            isDense: true,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colorScheme.onSurface,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            items: [
-                              const DropdownMenuItem<int?>(
-                                value: null,
-                                child: Text('All Networks'),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int?>(
+                          value: validNetworkValue,
+                          isExpanded: true,
+                          borderRadius: NetScopeTokens.inputBorderRadius,
+                          dropdownColor: colorScheme.surfaceContainerLowest,
+                          icon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text(
+                                'All Networks',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              ...widget.networks.map(
-                                (n) => DropdownMenuItem<int?>(
-                                  value: n.id,
-                                  child: Text(n.name),
+                            ),
+                            ...widget.networks.map(
+                              (n) => DropdownMenuItem<int?>(
+                                value: n.id,
+                                child: Text(
+                                  n.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const DropdownMenuItem<int?>(
-                                value:
-                                    UsageAnalysisState.unassignedNetworkValue,
-                                child: Text('Unassigned'),
-                              ),
-                            ],
-                            onChanged: _cubit.changeNetworkFilter,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (state.filter.type == DateFilterType.custom &&
-                      state.filter.customStart != null &&
-                      state.filter.customEnd != null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4, bottom: 2),
-                        child: InkWell(
-                          onTap: _pickCustomRange,
-                          child: Text(
-                            state.filter.label,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.teal,
-                              decoration: TextDecoration.underline,
                             ),
-                          ),
+                            const DropdownMenuItem<int?>(
+                              value: UsageAnalysisState.unassignedNetworkValue,
+                              child: Text(
+                                'Unassigned',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                          onChanged: _cubit.changeNetworkFilter,
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: NetScopeTokens.spaceSm),
+              Tooltip(
+                message: 'Custom date range',
+                child: Material(
+                  color: state.filter.type == DateFilterType.custom
+                      ? colorScheme.primaryContainer
+                      : fieldFill,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: NetScopeTokens.inputBorderRadius,
+                    side: BorderSide(
+                      color: state.filter.type == DateFilterType.custom
+                          ? colorScheme.primary
+                          : colorScheme.outlineVariant,
+                      width: NetScopeTokens.hairlineBorderWidth,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _pickCustomRange,
+                    child: SizedBox(
+                      width: NetScopeTokens.minTouchTarget,
+                      height: NetScopeTokens.minTouchTarget,
+                      child: Icon(
+                        Icons.date_range_rounded,
+                        size: 19,
+                        color: state.filter.type == DateFilterType.custom
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          if (state.filter.type == DateFilterType.custom &&
+              state.filter.customStart != null &&
+              state.filter.customEnd != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InkWell(
+                onTap: _pickCustomRange,
+                borderRadius: NetScopeTokens.smallBorderRadius,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    state.filter.label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
 
           const SizedBox(height: 12),
 
-          if (state.errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                state.errorMessage!,
-                style: TextStyle(fontSize: 12, color: colorScheme.error),
+          // ── Error Notice ────────────────────────────────────────────────
+          if (state.errorMessage != null) ...[
+            Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: colorScheme.errorContainer.withValues(alpha: 0.55),
+                borderRadius: NetScopeTokens.innerCardBorderRadius,
+                border: Border.all(
+                  color: colorScheme.error.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: colorScheme.error,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.errorMessage!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _cubit.load,
+                    child: const Text('Retry'),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(height: 12),
+          ],
 
-          // ── Results or Contextual Empty State ─────────────────────────────
+          // ── Loading / Empty / Main Analysis Card ────────────────────────
           if (state.isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
               child: Center(child: CircularProgressIndicator()),
             )
           else if (isEmptyData)
-            Card(
-              elevation: 0,
-              color: colorScheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                ),
+            NetScopeCard(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 24,
+                vertical: 36,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 36,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      hasActiveFilter
-                          ? Icons.filter_alt_off_rounded
-                          : Icons.insights_rounded,
-                      size: 48,
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    hasActiveFilter
+                        ? Icons.filter_alt_off_rounded
+                        : Icons.insights_rounded,
+                    size: 48,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    hasActiveFilter
+                        ? 'No usage matches these filters'
+                        : 'No usage recorded yet',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      hasActiveFilter
-                          ? 'No usage matches these filters'
-                          : 'No usage recorded yet',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    hasActiveFilter
+                        ? 'No completed sessions match "$_networkLabel" in ${state.filter.label}.'
+                        : 'Completed sessions will appear here as daily traffic analysis.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      hasActiveFilter
-                          ? 'No completed sessions match "$_networkLabel" in ${state.filter.label}.'
-                          : 'Completed sessions will appear here as daily traffic analysis.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (hasActiveFilter) ...[
+                    const SizedBox(height: 16),
+                    FilledButton.tonalIcon(
+                      onPressed: _resetFilters,
+                      icon: const Icon(Icons.clear_all_rounded, size: 18),
+                      label: const Text('Reset Filters'),
                     ),
-                    if (hasActiveFilter) ...[
-                      const SizedBox(height: 16),
-                      FilledButton.tonalIcon(
-                        onPressed: _resetFilters,
-                        icon: const Icon(Icons.clear_all_rounded, size: 18),
-                        label: const Text('Reset Filters'),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             )
           else
-            Card(
-              elevation: 0,
-              color: colorScheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.analytics_outlined,
-                          size: 20,
-                          color: Colors.indigo,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Usage Analysis',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '$_networkLabel · ${state.filter.label}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Primary Hero: Total Usage
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 12,
-                        horizontal: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.swap_vert_rounded,
-                            size: 20,
-                            color: Colors.purple,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Total Usage',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+            NetScopeCard(
+              padding: const EdgeInsetsDirectional.all(NetScopeTokens.spaceLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Hero Row: Total Usage + Completed Session Count ─────
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Total Usage • ${state.filter.label}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            AppFormatters.formatBytes(state.data.totalBytes),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.purple,
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                AppFormatters.formatBytes(
+                                  state.data.totalBytes,
+                                ),
+                                style: textStyles.displayLgMobile.copyWith(
+                                  fontSize: 28,
+                                  color: semantic.analytics,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Secondary Metrics: Download, Upload, Sessions
-                    _MetricRow(
-                      icon: Icons.arrow_downward_rounded,
-                      label: 'Download',
-                      value: AppFormatters.formatBytes(
-                        state.data.downloadBytes,
-                      ),
-                      color: Colors.blue,
-                    ),
-                    const Divider(height: 12),
-                    _MetricRow(
-                      icon: Icons.arrow_upward_rounded,
-                      label: 'Upload',
-                      value: AppFormatters.formatBytes(
-                        state.data.uploadBytes,
-                      ),
-                      color: Colors.orange,
-                    ),
-                    const Divider(height: 12),
-                    _MetricRow(
-                      icon: Icons.list_alt_rounded,
-                      label: 'Completed Sessions',
-                      value: '${state.data.sessionCount}',
-                      color: Colors.teal,
-                    ),
-
-                    // Record-type breakdown (MAN-04): only shown when
-                    // recovered or manual bytes are present so the view
-                    // stays clean for a pure measured-only history.
-                    if (state.data.hasBreakdown) ...[
-                      const Divider(height: 20),
-                      Row(
+                      const SizedBox(width: NetScopeTokens.spaceSm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Icon(
-                            Icons.pie_chart_outline_rounded,
-                            size: 14,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
                           Text(
-                            'Breakdown by source',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                            'Completed',
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      _MetricRow(
-                        icon: Icons.sensors_rounded,
-                        label: 'Measured',
-                        value: AppFormatters.formatBytes(
-                            state.data.measuredBytes),
-                        color: Colors.indigo,
-                      ),
-                      if (state.data.recoveredBytes > 0) ...[
-                        const SizedBox(height: 4),
-                        _MetricRow(
-                          icon: Icons.restore_rounded,
-                          label: 'Recovered',
-                          value: AppFormatters.formatBytes(
-                              state.data.recoveredBytes),
-                          color: Colors.purple,
-                        ),
-                      ],
-                      if (state.data.manualBytes > 0) ...[
-                        const SizedBox(height: 4),
-                        _MetricRow(
-                          icon: Icons.edit_note_rounded,
-                          label: 'Manual',
-                          value: AppFormatters.formatBytes(
-                              state.data.manualBytes),
-                          color: Colors.teal,
-                        ),
-                      ],
-                    ],
-
-                    const SizedBox(height: 18),
-
-                    // Daily breakdown chart
-                    UsageBarChart(dailyUsage: state.data.dailyUsage),
-
-                    const SizedBox(height: 12),
-
-                    // Footnote accurately explaining session aggregation & midnight boundary
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 13,
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              height: 1.35,
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          const SizedBox(height: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 118),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                '${state.data.sessionCount} '
+                                '${state.data.sessionCount == 1 ? 'session' : 'sessions'}',
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: colorScheme.onSurface,
+                                    )
+                                    .withTabularFigures(),
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // ── Download & Upload Inset Summary Pills ───────────────
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final dlTile = _DirectionSummaryPill(
+                        label: 'Download',
+                        value: AppFormatters.formatBytes(
+                          state.data.downloadBytes,
                         ),
+                        valueColor: semantic.download,
+                      );
+                      final ulTile = _DirectionSummaryPill(
+                        label: 'Upload',
+                        value: AppFormatters.formatBytes(
+                          state.data.uploadBytes,
+                        ),
+                        valueColor: semantic.upload,
+                      );
+                      if (constraints.maxWidth < 240) {
+                        return Column(
+                          children: [
+                            dlTile,
+                            const SizedBox(height: 8),
+                            ulTile,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: dlTile),
+                          const SizedBox(width: 10),
+                          Expanded(child: ulTile),
+                        ],
+                      );
+                    },
+                  ),
+
+                  // ── Record-Type Breakdown (MAN-04 / NFR-07) ─────────────
+                  if (state.data.hasBreakdown) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (state.data.measuredBytes > 0)
+                          NetScopeBadge(
+                            label:
+                                'Measured: ${AppFormatters.formatBytes(state.data.measuredBytes)}',
+                            role: NetScopeSemanticRole.monitoring,
+                          ),
+                        if (state.data.recoveredBytes > 0)
+                          NetScopeBadge(
+                            label:
+                                'Recovered: ${AppFormatters.formatBytes(state.data.recoveredBytes)}',
+                            role: NetScopeSemanticRole.download,
+                          ),
+                        if (state.data.manualBytes > 0)
+                          NetScopeBadge(
+                            label:
+                                'Manual: ${AppFormatters.formatBytes(state.data.manualBytes)}',
+                            role: NetScopeSemanticRole.analytics,
+                          ),
                       ],
                     ),
                   ],
-                ),
+
+                  const SizedBox(height: 18),
+
+                  // ── Daily Usage Stacked Chart Header + Legend ───────────
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: NetScopeTokens.spaceSm,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        'Daily Usage',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _LegendDot(
+                            color: semantic.download,
+                            label: 'Down',
+                          ),
+                          const SizedBox(width: 12),
+                          _LegendDot(
+                            color: semantic.upload,
+                            label: 'Up',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  _DailyStackedUsageChart(
+                    dailyUsage: state.data.dailyUsage,
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // ── Reporting-Day Footnote ──────────────────────────────
+                  Text(
+                    'Includes completed sessions only. Sessions are '
+                    'automatically rotated at local midnight to keep daily '
+                    'totals accurate.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      height: 1.38,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
         ],
@@ -536,39 +586,530 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
   }
 }
 
-class _MetricRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
+class _AnalysisPeriodSegmentedBar extends StatelessWidget {
+  final DateFilterType selectedType;
+  final List<(DateFilterType, String)> segments;
+  final ValueChanged<DateFilterType> onSelected;
 
-  const _MetricRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
+  const _AnalysisPeriodSegmentedBar({
+    required this.selectedType,
+    required this.segments,
+    required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final activeFill = isDark
+        ? colorScheme.surfaceContainerHigh
+        : colorScheme.surfaceContainerLowest;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: NetScopeTokens.innerCardBorderRadius,
+        border: Border.all(
+          color: colorScheme.outlineVariant,
+          width: NetScopeTokens.hairlineBorderWidth,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final (type, label) in segments)
+              Expanded(
+                child: _PeriodSegmentItem(
+                  label: label,
+                  selected: selectedType == type,
+                  activeFill: activeFill,
+                  onTap: () => onSelected(type),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodSegmentItem extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color activeFill;
+  final VoidCallback onTap;
+
+  const _PeriodSegmentItem({
+    required this.label,
+    required this.selected,
+    required this.activeFill,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: NetScopeTokens.chipBorderRadius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: NetScopeTokens.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: selected ? activeFill : Colors.transparent,
+                borderRadius: NetScopeTokens.chipBorderRadius,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: selected
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DirectionSummaryPill extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  const _DirectionSummaryPill({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
+
+    return NetScopeCard.inset(
+      showBorder: true,
+      borderColor: colorScheme.outlineVariant.withValues(alpha: 0.35),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 12,
+        vertical: 10,
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  value,
+                  style: textStyles.monoMd.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: valueColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({
+    required this.color,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 8),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: color,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
     );
   }
+}
+
+/// Stacked daily bar chart displaying real per-day Download (bottom series)
+/// and Upload (top series) byte totals without fabricating ratios.
+class _DailyStackedUsageChart extends StatelessWidget {
+  final List<DailyUsage> dailyUsage;
+  static const double _chartHeight = 148;
+  static const double _maxBarWidth = 28;
+
+  const _DailyStackedUsageChart({
+    required this.dailyUsage,
+  });
+
+  static ({
+    int maxScaleBytes,
+    String topLabel,
+    String midLabel,
+    String zeroLabel,
+  }) _resolveScale(int maxBytes) {
+    const kb = 1024;
+    const mb = kb * 1024;
+    const gb = mb * 1024;
+
+    if (maxBytes <= 0) {
+      return (
+        maxScaleBytes: gb,
+        topLabel: '1 GB',
+        midLabel: '0.5 GB',
+        zeroLabel: '0 GB',
+      );
+    }
+
+    int unitBytes;
+    String unitName;
+    if (maxBytes >= gb ~/ 2) {
+      unitBytes = gb;
+      unitName = 'GB';
+    } else if (maxBytes >= mb ~/ 2) {
+      unitBytes = mb;
+      unitName = 'MB';
+    } else if (maxBytes >= kb ~/ 2) {
+      unitBytes = kb;
+      unitName = 'KB';
+    } else {
+      unitBytes = 1;
+      unitName = 'B';
+    }
+
+    final rawUnits = maxBytes / unitBytes;
+    const steps = <double>[1, 2, 4, 6, 8, 10, 20, 40, 60, 100, 200, 500, 1000];
+    double chosen = steps.last;
+    for (final step in steps) {
+      if (rawUnits <= step) {
+        chosen = step;
+        break;
+      }
+    }
+    if (rawUnits > steps.last) {
+      chosen = ((rawUnits / 100).ceil() * 100).toDouble();
+    }
+
+    String fmt(double v) {
+      final numStr = (v % 1 == 0)
+          ? v.toInt().toString()
+          : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '$numStr $unitName';
+    }
+
+    return (
+      maxScaleBytes: (chosen * unitBytes).round(),
+      topLabel: fmt(chosen),
+      midLabel: fmt(chosen / 2),
+      zeroLabel: '0 $unitName',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+    final textStyles = context.netScopeTextStyles;
+    final isDark = theme.brightness == Brightness.dark;
+
+    if (dailyUsage.isEmpty) {
+      return SizedBox(
+        height: 96,
+        child: Center(
+          child: Text(
+            'No daily breakdown available for this period',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final maxBytes = dailyUsage
+        .map((d) => max(d.totalBytes, d.downloadBytes + d.uploadBytes))
+        .reduce(max);
+    final scale = _resolveScale(maxBytes);
+    final count = dailyUsage.length;
+    final labelInterval = count > 10 ? (count > 20 ? 4 : 2) : 1;
+
+    const xAxisHeight = 22.0;
+    const plotHeight = _chartHeight - xAxisHeight;
+    final axisStyle = textStyles.monoSm.copyWith(
+      fontSize: 10.5,
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    return SizedBox(
+      height: _chartHeight,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 38,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: xAxisHeight),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(scale.topLabel, style: axisStyle),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(scale.midLabel, style: axisStyle),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(scale.zeroLabel, style: axisStyle),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: plotHeight,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _StackedGridPainter(
+                            lineColor: colorScheme.outlineVariant.withValues(
+                              alpha: isDark ? 0.55 : 0.7,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: List.generate(count, (index) {
+                          final day = dailyUsage[index];
+                          final hasDirectionData =
+                              (day.downloadBytes + day.uploadBytes) > 0;
+                          final dlBytes = hasDirectionData
+                              ? day.downloadBytes
+                              : day.totalBytes;
+                          final ulBytes =
+                              hasDirectionData ? day.uploadBytes : 0;
+                          final daySum = dlBytes + ulBytes;
+
+                          if (daySum <= 0 || scale.maxScaleBytes <= 0) {
+                            return const Expanded(child: SizedBox.shrink());
+                          }
+
+                          final totalPx = ((daySum / scale.maxScaleBytes)
+                                      .clamp(0.06, 1.0)) *
+                                  (plotHeight - 4);
+                          final hasBoth = dlBytes > 0 && ulBytes > 0;
+                          final gapPx = hasBoth && totalPx > 10 ? 2.0 : 0.0;
+                          final usablePx = max(2.0, totalPx - gapPx);
+
+                          final rawUlPx = usablePx * (ulBytes / daySum);
+                          final double ulPx = ulBytes > 0
+                              ? rawUlPx
+                                  .clamp(min(4.0, usablePx * 0.5), usablePx)
+                                  .toDouble()
+                              : 0.0;
+                          final double dlPx = dlBytes > 0
+                              ? (usablePx - ulPx)
+                                  .clamp(2.0, usablePx)
+                                  .toDouble()
+                              : 0.0;
+
+                          return Expanded(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 3),
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: _maxBarWidth,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      if (ulPx > 0)
+                                        Container(
+                                          width: double.infinity,
+                                          height: ulPx,
+                                          decoration: BoxDecoration(
+                                            color: semantic.upload,
+                                            borderRadius: BorderRadius.circular(
+                                              3.5,
+                                            ),
+                                          ),
+                                        ),
+                                      if (gapPx > 0) SizedBox(height: gapPx),
+                                      if (dlPx > 0)
+                                        Container(
+                                          width: double.infinity,
+                                          height: dlPx,
+                                          decoration: BoxDecoration(
+                                            color: semantic.download,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: xAxisHeight,
+                  child: Row(
+                    children: List.generate(count, (index) {
+                      final day = dailyUsage[index];
+                      final isFirst = index == 0;
+                      final isLast = index == count - 1;
+                      final isStep = index % labelInterval == 0;
+                      final showLabel = isFirst || isLast || isStep;
+                      final label = '${day.date.month}/${day.date.day}';
+
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: showLabel
+                              ? FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    style: axisStyle.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StackedGridPainter extends CustomPainter {
+  final Color lineColor;
+
+  const _StackedGridPainter({required this.lineColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1.0;
+
+    void drawDashed(double y) {
+      const dash = 3.0;
+      const gap = 3.0;
+      double x = 0;
+      while (x < size.width) {
+        canvas.drawLine(Offset(x, y), Offset(min(x + dash, size.width), y), paint);
+        x += dash + gap;
+      }
+    }
+
+    drawDashed(0.5);
+    drawDashed(size.height * 0.5);
+    canvas.drawLine(
+      Offset(0, size.height - 0.5),
+      Offset(size.width, size.height - 0.5),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StackedGridPainter oldDelegate) =>
+      oldDelegate.lineColor != lineColor;
 }

@@ -1,11 +1,26 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dormnet_mini/core/database/app_database.dart';
 import 'package:dormnet_mini/core/services/wifi_traffic_service.dart';
 import 'package:dormnet_mini/core/utils/date_filter.dart';
+import 'package:dormnet_mini/core/utils/reporting_time.dart';
 import 'package:dormnet_mini/app/pages/history_page.dart';
+import 'package:dormnet_mini/app/service_locator.dart';
+import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local_datasource.dart';
+import 'package:dormnet_mini/features/analytics/data/repositories/analytics_repository_impl.dart';
+import 'package:dormnet_mini/features/analytics/domain/repositories/analytics_repository.dart';
+import 'package:dormnet_mini/features/analytics/presentation/cubit/usage_analysis_cubit.dart';
+import 'package:dormnet_mini/features/analytics/presentation/cubit/usage_overview_cubit.dart';
+import 'package:dormnet_mini/features/monitoring/data/datasources/monitoring_native_data_source.dart';
+import 'package:dormnet_mini/features/monitoring/data/repositories/monitoring_repository_impl.dart';
+import 'package:dormnet_mini/features/monitoring/domain/repositories/monitoring_repository.dart';
+import 'package:dormnet_mini/features/monitoring/presentation/cubit/monitoring_cubit.dart';
+import 'package:dormnet_mini/features/networks/presentation/cubit/networks_cubit.dart';
+import 'package:dormnet_mini/features/sessions/data/repositories/reassignment_repository.dart';
+import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_local_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_native_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/repositories/networks_repository.dart';
@@ -21,6 +36,25 @@ void main() {
   late SessionsRepository sessionsRepo;
 
   setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.dormnet/device'),
+      (call) async {
+        switch (call.method) {
+          case 'isMonitoringServiceRunning':
+            return false;
+          case 'recoverStaleSession':
+            return false;
+          case 'getPendingSessions':
+            return '[]';
+          case 'getWifiState':
+            return <String, dynamic>{'connected': false, 'ssid': null};
+          case 'getActiveSession':
+            return null;
+        }
+        return null;
+      },
+    );
     db = AppDatabase(NativeDatabase.memory());
     networksRepo = NetworksRepository(
       NetworksLocalDataSource(db),
@@ -32,6 +66,8 @@ void main() {
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('com.dormnet/device'), null);
     await db.close();
   });
 
@@ -41,6 +77,9 @@ void main() {
       home: HistoryPage(
         networksRepository: networksRepo,
         sessionsRepository: sessionsRepo,
+        reassignmentRepository: ReassignmentRepository(
+          localDataSource: SessionsLocalDataSource(db),
+        ),
       ),
     );
   }
@@ -66,7 +105,14 @@ void main() {
       expect(find.text('Dorm WiFi'), findsWidgets);
       expect(find.text('15.00 MB'), findsOneWidget);
       expect(find.text('5.00 MB'), findsOneWidget);
-      expect(find.text('20.00 MB'), findsOneWidget);
+      // Shown on both the daily summary header and the session card.
+      expect(
+        find.descendant(
+          of: find.byType(SessionCard),
+          matching: find.text('20.00 MB'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('2. Sessions appear newest first', (tester) async {
@@ -269,8 +315,8 @@ void main() {
       );
 
       final (start, end) = validFilter.toDateRange();
-      expect(start, DateTime(2026, 11, 1, 0, 0, 0));
-      expect(end, DateTime(2026, 11, 10, 23, 59, 59, 999));
+      expect(start, ReportingTime.startOfCairoDay(2026, 11, 1));
+      expect(end, ReportingTime.endOfCairoDay(2026, 11, 10));
     });
 
     testWidgets('7. Empty state when no sessions exist', (tester) async {
@@ -366,7 +412,9 @@ void main() {
       expect(find.text('15728640 bytes'), findsOneWidget);
       expect(find.text('30:00'), findsWidgets); // 30 mins duration
 
-      // Close sheet
+      // Close sheet (scroll into view on compact 800x600 test viewport)
+      await tester.ensureVisible(find.text('Close'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
@@ -429,6 +477,47 @@ void main() {
 
     testWidgets('AppShell navigation between Dashboard and History works',
         (tester) async {
+      final wifiService = WifiTrafficService();
+      final sessionsLocal = SessionsLocalDataSource(db);
+      final reassignmentRepo = ReassignmentRepository(
+        localDataSource: sessionsLocal,
+      );
+      final analyticsRepo = AnalyticsRepositoryImpl(
+        dataSource: AnalyticsLocalDataSource(db),
+      );
+      final monitoringRepo = MonitoringRepositoryImpl(
+        dataSource: MonitoringDataSourceImpl(wifiTrafficService: wifiService),
+      );
+
+      getIt.registerSingleton<SessionsRepository>(sessionsRepo);
+      getIt.registerSingleton<NetworksRepository>(networksRepo);
+      getIt.registerSingleton<ReassignmentRepository>(reassignmentRepo);
+      getIt.registerSingleton<AnalyticsRepository>(analyticsRepo);
+      getIt.registerSingleton<MonitoringRepository>(monitoringRepo);
+      getIt.registerFactory<MonitoringCubit>(
+        () => MonitoringCubit(
+          repository: monitoringRepo,
+          sessionsRepository: sessionsRepo,
+        ),
+      );
+      getIt.registerFactory<NetworksCubit>(
+        () => NetworksCubit(repository: networksRepo),
+      );
+      getIt.registerFactory<SessionsCubit>(
+        () => SessionsCubit(
+          sessionsRepository: sessionsRepo,
+          networksRepository: networksRepo,
+          reassignmentRepository: reassignmentRepo,
+        ),
+      );
+      getIt.registerFactory<UsageOverviewCubit>(
+        () => UsageOverviewCubit(repository: analyticsRepo),
+      );
+      getIt.registerFactory<UsageAnalysisCubit>(
+        () => UsageAnalysisCubit(repository: analyticsRepo),
+      );
+      addTearDown(getIt.reset);
+
       await tester.pumpWidget(
         DormNetApp(
           networksRepository: networksRepo,
@@ -438,8 +527,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify on Dashboard
-      expect(find.text('DormNet Mini'), findsOneWidget);
-      expect(find.text('Session network'), findsOneWidget);
+      expect(find.text('NetScope'), findsOneWidget);
+      expect(find.text('Session Network Label'), findsOneWidget);
 
       // Tap History in NavigationBar
       await tester.tap(find.byIcon(Icons.history_outlined));
@@ -454,7 +543,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify back on Dashboard
-      expect(find.text('Session network'), findsOneWidget);
+      expect(find.text('Session Network Label'), findsOneWidget);
     });
   });
 }
