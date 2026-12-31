@@ -2,6 +2,13 @@ import 'package:get_it/get_it.dart';
 
 import '../core/database/app_database.dart';
 import '../core/services/wifi_traffic_service.dart';
+import '../features/alerts/data/datasources/alert_delivery_local_datasource.dart';
+import '../features/alerts/data/datasources/alert_settings_local_datasource.dart';
+import '../features/alerts/data/repositories/alert_settings_repository.dart';
+import '../features/alerts/data/services/daily_usage_alert_notifier.dart';
+import '../features/alerts/domain/usecases/calculate_daily_usage.dart';
+import '../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
+import '../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../features/analytics/data/datasources/analytics_local_datasource.dart';
 import '../features/analytics/data/repositories/analytics_repository_impl.dart';
 import '../features/analytics/domain/repositories/analytics_repository.dart';
@@ -47,6 +54,18 @@ void configureDependencies() {
     () => AnalyticsLocalDataSource(AppDatabase.instance),
   );
 
+  getIt.registerLazySingleton<AlertSettingsLocalDataSource>(
+    () => AlertSettingsLocalDataSource(AppDatabase.instance),
+  );
+
+  getIt.registerLazySingleton<AlertDeliveryLocalDataSource>(
+    () => AlertDeliveryLocalDataSource(AppDatabase.instance),
+  );
+
+  getIt.registerLazySingleton<DailyUsageAlertNotifier>(
+    NativeDailyUsageAlertNotifier.new,
+  );
+
   getIt.registerLazySingleton<SessionsLocalDataSource>(
     () => SessionsLocalDataSource(AppDatabase.instance),
   );
@@ -73,6 +92,25 @@ void configureDependencies() {
   getIt.registerLazySingleton<AnalyticsRepository>(
     () => AnalyticsRepositoryImpl(dataSource: getIt<AnalyticsLocalDataSource>()),
   );
+  getIt.registerLazySingleton<AlertSettingsRepository>(
+    () => AlertSettingsRepository(
+      localDataSource: getIt<AlertSettingsLocalDataSource>(),
+    ),
+  );
+  getIt.registerLazySingleton<DailyUsageCalculator>(
+    () => DailyUsageCalculator(
+      analyticsLocalDataSource: getIt<AnalyticsLocalDataSource>(),
+      settingsRepository: getIt<AlertSettingsRepository>(),
+    ),
+  );
+  getIt.registerLazySingleton<DailyUsageAlertEngine>(
+    () => DailyUsageAlertEngine(
+      settingsRepository: getIt<AlertSettingsRepository>(),
+      calculator: getIt<DailyUsageCalculator>(),
+      deliveryStore: getIt<AlertDeliveryLocalDataSource>(),
+      notifier: getIt<DailyUsageAlertNotifier>(),
+    ),
+  );
   getIt.registerLazySingleton<NetworksRepository>(
     () => NetworksRepository(
       getIt<NetworksLocalDataSource>(),
@@ -85,6 +123,7 @@ void configureDependencies() {
     () => MonitoringCubit(
       repository: getIt(),
       sessionsRepository: getIt(),
+      alertEngine: getIt<DailyUsageAlertEngine>(),
     ),
   );
   getIt.registerFactory<NetworksCubit>(
@@ -102,5 +141,12 @@ void configureDependencies() {
   );
   getIt.registerFactory<UsageAnalysisCubit>(
     () => UsageAnalysisCubit(repository: getIt()),
+  );
+  getIt.registerFactory<DailyAlertsCubit>(
+    () => DailyAlertsCubit(
+      settingsRepository: getIt<AlertSettingsRepository>(),
+      calculator: getIt<DailyUsageCalculator>(),
+      notifier: getIt<DailyUsageAlertNotifier>(),
+    ),
   );
 }

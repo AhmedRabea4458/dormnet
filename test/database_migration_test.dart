@@ -62,6 +62,31 @@ CREATE TABLE "sessions" (
   "connection_period_id" TEXT NULL
 );''';
 
+const String v5SessionsTable = '''
+CREATE TABLE "sessions" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "network_id" INTEGER NULL REFERENCES networks (id) ON DELETE SET NULL,
+  "start_time" INTEGER NOT NULL,
+  "end_time" INTEGER NOT NULL,
+  "duration_seconds" INTEGER NOT NULL,
+  "download_bytes" INTEGER NOT NULL,
+  "upload_bytes" INTEGER NOT NULL,
+  "total_bytes" INTEGER NOT NULL,
+  "source_uuid" TEXT NULL UNIQUE,
+  "connection_period_id" TEXT NULL,
+  "record_type" TEXT NOT NULL DEFAULT 'measured',
+  "notes" TEXT NULL,
+  "has_exact_timestamps" INTEGER NOT NULL DEFAULT 1
+);''';
+
+const String v6DailyAlertSettingsTable = '''
+CREATE TABLE "daily_alert_settings" (
+  "id" INTEGER NOT NULL PRIMARY KEY,
+  "alerts_enabled" INTEGER NOT NULL DEFAULT 0 CHECK ("alerts_enabled" IN (0, 1)),
+  "daily_limit_bytes" INTEGER NULL,
+  "thresholds_json" TEXT NOT NULL DEFAULT '[50,80,100]'
+);''';
+
 const String v4ReassignmentOpsTable = '''
 CREATE TABLE "reassignment_ops" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -160,7 +185,7 @@ VALUES
       );
 
       // The migration must actually have run and completed.
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       expect(await sessionColumns(db), contains('source_uuid'));
       expect(await sessionColumns(db), contains('connection_period_id'));
       expect(await sessionColumns(db), contains('record_type'));
@@ -306,13 +331,13 @@ VALUES (1, 1, 1700000000, 1700000060, 60, 100, 50, 150);''',
       );
 
       await first.customSelect('SELECT 1;').get();
-      expect(await userVersion(first), 5);
+      expect(await userVersion(first), 7);
       await first.close();
 
       final second = AppDatabase(NativeDatabase(file));
       addTearDown(second.close);
 
-      expect(await userVersion(second), 5);
+      expect(await userVersion(second), 7);
       final networksRepo = NetworksRepository(
         NetworksLocalDataSource(second),
         NetworksNativeDataSource(WifiTrafficService()),
@@ -339,7 +364,7 @@ VALUES (1, 1, 1700000000, 1700000060, 60, 100, 50, 150);''',
         localDataSource: SessionsLocalDataSource(db),
       );
 
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       expect(await sessionColumns(db), contains('source_uuid'));
       expect(await sessionColumns(db), contains('connection_period_id'));
       expect(await sessionColumns(db), contains('record_type'));
@@ -388,7 +413,7 @@ VALUES (1, 1, 1700000000, 1700000060, 60, 100, 50, 150);''',
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       expect(
         await tableNames(db),
         containsAll(['networks', 'sessions', 'reassignment_ops', 'reassignment_items']),
@@ -409,7 +434,7 @@ VALUES (1, NULL, 1700000000, 1700000060, 60, 100, 50, 150);''',
       ]);
       addTearDown(db.close);
 
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       expect(
         await tableNames(db),
         containsAll(['networks', 'sessions', 'reassignment_ops', 'reassignment_items']),
@@ -444,7 +469,7 @@ VALUES
       ]);
       addTearDown(db.close);
 
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       expect(
         await tableNames(db),
         containsAll(['networks', 'sessions', 'reassignment_ops', 'reassignment_items']),
@@ -477,7 +502,7 @@ VALUES
       ]);
       addTearDown(db.close);
 
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 7);
       final ops = await db.select(db.reassignmentOps).get();
       final items = await db.select(db.reassignmentItems).get();
       expect(ops.single.id, 10);
@@ -490,6 +515,65 @@ VALUES
       expect(byId[1]!.recordType, 'measured');
       expect(byId[1]!.connectionPeriodId, 'period-1');
       expect(byId[2]!.recordType, 'recovered');
+    });
+
+    test('v5 -> v6 creates daily_alert_settings and preserves all existing data', () async {
+      final db = openExisting(5, [
+        v1NetworksTable,
+        v5SessionsTable,
+        v4ReassignmentOpsTable,
+        v4ReassignmentItemsTable,
+        "INSERT INTO networks (id, name, created_at) VALUES (1, 'DormNet', 1700000000);",
+        '''
+INSERT INTO sessions
+  (id, network_id, start_time, end_time, duration_seconds, download_bytes, upload_bytes, total_bytes, source_uuid, connection_period_id, record_type, notes, has_exact_timestamps)
+VALUES
+  (1, 1, 1700000000, 1700000060, 60, 500, 200, 700, 'uuid-a', 'period-1', 'measured', NULL, 1);''',
+      ]);
+      addTearDown(db.close);
+
+      expect(await userVersion(db), 7);
+      expect(
+        await tableNames(db),
+        containsAll([
+          'networks',
+          'sessions',
+          'reassignment_ops',
+          'reassignment_items',
+          'daily_alert_settings',
+        ]),
+      );
+      expect((await db.select(db.networks).get()).single.name, 'DormNet');
+      expect((await db.select(db.sessions).get()).single.totalBytes, 700);
+    });
+
+    test('v6 -> v7 creates daily_alert_deliveries and preserves all existing data', () async {
+      final db = openExisting(6, [
+        v1NetworksTable,
+        v5SessionsTable,
+        v4ReassignmentOpsTable,
+        v4ReassignmentItemsTable,
+        v6DailyAlertSettingsTable,
+        "INSERT INTO networks (id, name, created_at) VALUES (1, 'DormNet', 1700000000);",
+        "INSERT INTO daily_alert_settings (id, alerts_enabled, daily_limit_bytes, thresholds_json) VALUES (1, 1, 1073741824, '[50,80,100]');",
+      ]);
+      addTearDown(db.close);
+
+      expect(await userVersion(db), 7);
+      expect(
+        await tableNames(db),
+        containsAll([
+          'networks',
+          'sessions',
+          'reassignment_ops',
+          'reassignment_items',
+          'daily_alert_settings',
+          'daily_alert_deliveries',
+        ]),
+      );
+      final settings = (await db.select(db.dailyAlertSettings).get()).single;
+      expect(settings.alertsEnabled, isTrue);
+      expect(settings.dailyLimitBytes, 1073741824);
     });
   });
 }

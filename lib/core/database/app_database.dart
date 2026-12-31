@@ -78,7 +78,45 @@ class ReassignmentItems extends Table {
   IntColumn get newNetworkId => integer().nullable()();
 }
 
-@DriftDatabase(tables: [Networks, Sessions, ReassignmentOps, ReassignmentItems])
+/// Singleton local configuration for Global Daily Usage Alerts (ALT-01).
+///
+/// Stored as row `id = 1` with exact integer byte precision for the limit and
+/// a JSON-encoded list of unique alert percentage thresholds.
+class DailyAlertSettings extends Table {
+  IntColumn get id => integer()();
+  BoolColumn get alertsEnabled => boolean().withDefault(const Constant(false))();
+  IntColumn get dailyLimitBytes => integer().nullable()();
+  TextColumn get thresholdsJson =>
+      text().withDefault(const Constant('[50,80,100]'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Tracks which daily usage alert thresholds have already been successfully
+/// delivered for a given `Africa/Cairo` reporting day (ALT-03).
+///
+/// Composite primary key `(reportingDay, thresholdPercent)` guarantees at-most-
+/// once delivery per day per threshold across app restarts and concurrent runs.
+class DailyAlertDeliveries extends Table {
+  /// Reporting day key in `YYYY-MM-DD` format (`Africa/Cairo`).
+  TextColumn get reportingDay => text()();
+  IntColumn get thresholdPercent => integer()();
+  IntColumn get notificationId => integer()();
+  DateTimeColumn get deliveredAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {reportingDay, thresholdPercent};
+}
+
+@DriftDatabase(tables: [
+  Networks,
+  Sessions,
+  ReassignmentOps,
+  ReassignmentItems,
+  DailyAlertSettings,
+  DailyAlertDeliveries,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
@@ -86,7 +124,7 @@ class AppDatabase extends _$AppDatabase {
   static AppDatabase get instance => _instance ??= AppDatabase();
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration {
@@ -141,6 +179,14 @@ class AppDatabase extends _$AppDatabase {
         if (from < 4) {
           await m.createTable(reassignmentOps);
           await m.createTable(reassignmentItems);
+        }
+
+        if (from < 6) {
+          await m.createTable(dailyAlertSettings);
+        }
+
+        if (from < 7) {
+          await m.createTable(dailyAlertDeliveries);
         }
       },
     );
