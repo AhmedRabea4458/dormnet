@@ -222,74 +222,76 @@ class _HistoryPageState extends State<HistoryPage> {
           children: [
             // Tab 1: Sessions
             SafeArea(
-              child: RefreshIndicator(
-                onRefresh: _sessionsCubit.fetch,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        NetScopeTokens.pageHorizontalMargin,
-                        12,
-                        NetScopeTokens.pageHorizontalMargin,
-                        8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      NetScopeTokens.pageHorizontalMargin,
+                      12,
+                      NetScopeTokens.pageHorizontalMargin,
+                      8,
+                    ),
+                    child: HistoryFilterBar(
+                      networks: sessionsState.networks,
+                      selectedNetworkId: sessionsState.selectedNetworkId,
+                      dateFilter: sessionsState.dateFilter,
+                      onNetworkChanged: (newNetId) =>
+                          _sessionsCubit.changeNetworkFilter(newNetId),
+                      onDateFilterChanged: (newFilter) =>
+                          _sessionsCubit.changeDateFilter(newFilter),
+                    ),
+                  ),
+
+                  if (sessionsState.selectedSessionIds.isNotEmpty)
+                    Container(
+                      color: colorScheme.primaryContainer,
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: NetScopeTokens.pageHorizontalMargin,
+                        vertical: 8,
                       ),
-                      child: HistoryFilterBar(
-                        networks: sessionsState.networks,
-                        selectedNetworkId: sessionsState.selectedNetworkId,
-                        dateFilter: sessionsState.dateFilter,
-                        onNetworkChanged: (newNetId) =>
-                            _sessionsCubit.changeNetworkFilter(newNetId),
-                        onDateFilterChanged: (newFilter) =>
-                            _sessionsCubit.changeDateFilter(newFilter),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: NetScopeTokens.spaceSm,
+                        runSpacing: NetScopeTokens.spaceXs,
+                        children: [
+                          Text(
+                            '${sessionsState.selectedSessionIds.length} unassigned selected',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: _sessionsCubit.clearSelection,
+                                child: const Text('Clear'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                onPressed: _openReassignSheet,
+                                icon: const Icon(
+                                  Icons.drive_file_move_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Reassign'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
 
-                    if (sessionsState.selectedSessionIds.isNotEmpty)
-                      Container(
-                        color: colorScheme.primaryContainer,
-                        padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: NetScopeTokens.pageHorizontalMargin,
-                          vertical: 8,
-                        ),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: NetScopeTokens.spaceSm,
-                          runSpacing: NetScopeTokens.spaceXs,
-                          children: [
-                            Text(
-                              '${sessionsState.selectedSessionIds.length} unassigned selected',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextButton(
-                                  onPressed: _sessionsCubit.clearSelection,
-                                  child: const Text('Clear'),
-                                ),
-                                const SizedBox(width: 8),
-                                FilledButton.icon(
-                                  onPressed: _openReassignSheet,
-                                  icon: const Icon(
-                                    Icons.drive_file_move_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Reassign'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    Expanded(child: _buildBody(sessionsState)),
-                  ],
-                ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _sessionsCubit.retry,
+                      child: _buildBody(sessionsState),
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -309,6 +311,20 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  Widget _scrollableCentered(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: child),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildBody(SessionsState state) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -318,9 +334,9 @@ class _HistoryPageState extends State<HistoryPage> {
     }
 
     if (state.errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+      return _scrollableCentered(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -337,9 +353,22 @@ class _HistoryPageState extends State<HistoryPage> {
                   color: colorScheme.error,
                 ),
               ),
+              if (state.errorDetail != null &&
+                  state.errorDetail!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  state.errorDetail!,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _sessionsCubit.fetch,
+                onPressed: _sessionsCubit.retry,
                 icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Retry'),
               ),
@@ -351,9 +380,9 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (state.sessions.isEmpty) {
       if (state.hasActiveFilter) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
+        return _scrollableCentered(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -390,9 +419,9 @@ class _HistoryPageState extends State<HistoryPage> {
         );
       }
 
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+      return _scrollableCentered(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -475,6 +504,7 @@ class _HistoryPageState extends State<HistoryPage> {
     }
 
     return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsetsDirectional.fromSTEB(
         NetScopeTokens.pageHorizontalMargin,
         4,
