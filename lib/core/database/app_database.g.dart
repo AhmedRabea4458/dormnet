@@ -1752,6 +1752,329 @@ class ReassignmentItemsCompanion extends UpdateCompanion<ReassignmentItem> {
   }
 }
 
+class $DailyAlertSettingsTable extends DailyAlertSettings
+    with TableInfo<$DailyAlertSettingsTable, DailyAlertSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyAlertSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _alertsEnabledMeta = const VerificationMeta(
+    'alertsEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> alertsEnabled = GeneratedColumn<bool>(
+    'alerts_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("alerts_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dailyLimitBytesMeta = const VerificationMeta(
+    'dailyLimitBytes',
+  );
+  @override
+  late final GeneratedColumn<int> dailyLimitBytes = GeneratedColumn<int>(
+    'daily_limit_bytes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _thresholdsJsonMeta = const VerificationMeta(
+    'thresholdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> thresholdsJson = GeneratedColumn<String>(
+    'thresholds_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[50,80,100]'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    alertsEnabled,
+    dailyLimitBytes,
+    thresholdsJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_alert_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyAlertSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('alerts_enabled')) {
+      context.handle(
+        _alertsEnabledMeta,
+        alertsEnabled.isAcceptableOrUnknown(
+          data['alerts_enabled']!,
+          _alertsEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_limit_bytes')) {
+      context.handle(
+        _dailyLimitBytesMeta,
+        dailyLimitBytes.isAcceptableOrUnknown(
+          data['daily_limit_bytes']!,
+          _dailyLimitBytesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('thresholds_json')) {
+      context.handle(
+        _thresholdsJsonMeta,
+        thresholdsJson.isAcceptableOrUnknown(
+          data['thresholds_json']!,
+          _thresholdsJsonMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DailyAlertSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyAlertSetting(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      alertsEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}alerts_enabled'],
+      )!,
+      dailyLimitBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_limit_bytes'],
+      ),
+      thresholdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thresholds_json'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyAlertSettingsTable createAlias(String alias) {
+    return $DailyAlertSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class DailyAlertSetting extends DataClass
+    implements Insertable<DailyAlertSetting> {
+  final int id;
+  final bool alertsEnabled;
+  final int? dailyLimitBytes;
+  final String thresholdsJson;
+  const DailyAlertSetting({
+    required this.id,
+    required this.alertsEnabled,
+    this.dailyLimitBytes,
+    required this.thresholdsJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['alerts_enabled'] = Variable<bool>(alertsEnabled);
+    if (!nullToAbsent || dailyLimitBytes != null) {
+      map['daily_limit_bytes'] = Variable<int>(dailyLimitBytes);
+    }
+    map['thresholds_json'] = Variable<String>(thresholdsJson);
+    return map;
+  }
+
+  DailyAlertSettingsCompanion toCompanion(bool nullToAbsent) {
+    return DailyAlertSettingsCompanion(
+      id: Value(id),
+      alertsEnabled: Value(alertsEnabled),
+      dailyLimitBytes: dailyLimitBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dailyLimitBytes),
+      thresholdsJson: Value(thresholdsJson),
+    );
+  }
+
+  factory DailyAlertSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyAlertSetting(
+      id: serializer.fromJson<int>(json['id']),
+      alertsEnabled: serializer.fromJson<bool>(json['alertsEnabled']),
+      dailyLimitBytes: serializer.fromJson<int?>(json['dailyLimitBytes']),
+      thresholdsJson: serializer.fromJson<String>(json['thresholdsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'alertsEnabled': serializer.toJson<bool>(alertsEnabled),
+      'dailyLimitBytes': serializer.toJson<int?>(dailyLimitBytes),
+      'thresholdsJson': serializer.toJson<String>(thresholdsJson),
+    };
+  }
+
+  DailyAlertSetting copyWith({
+    int? id,
+    bool? alertsEnabled,
+    Value<int?> dailyLimitBytes = const Value.absent(),
+    String? thresholdsJson,
+  }) => DailyAlertSetting(
+    id: id ?? this.id,
+    alertsEnabled: alertsEnabled ?? this.alertsEnabled,
+    dailyLimitBytes: dailyLimitBytes.present
+        ? dailyLimitBytes.value
+        : this.dailyLimitBytes,
+    thresholdsJson: thresholdsJson ?? this.thresholdsJson,
+  );
+  DailyAlertSetting copyWithCompanion(DailyAlertSettingsCompanion data) {
+    return DailyAlertSetting(
+      id: data.id.present ? data.id.value : this.id,
+      alertsEnabled: data.alertsEnabled.present
+          ? data.alertsEnabled.value
+          : this.alertsEnabled,
+      dailyLimitBytes: data.dailyLimitBytes.present
+          ? data.dailyLimitBytes.value
+          : this.dailyLimitBytes,
+      thresholdsJson: data.thresholdsJson.present
+          ? data.thresholdsJson.value
+          : this.thresholdsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyAlertSetting(')
+          ..write('id: $id, ')
+          ..write('alertsEnabled: $alertsEnabled, ')
+          ..write('dailyLimitBytes: $dailyLimitBytes, ')
+          ..write('thresholdsJson: $thresholdsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, alertsEnabled, dailyLimitBytes, thresholdsJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyAlertSetting &&
+          other.id == this.id &&
+          other.alertsEnabled == this.alertsEnabled &&
+          other.dailyLimitBytes == this.dailyLimitBytes &&
+          other.thresholdsJson == this.thresholdsJson);
+}
+
+class DailyAlertSettingsCompanion extends UpdateCompanion<DailyAlertSetting> {
+  final Value<int> id;
+  final Value<bool> alertsEnabled;
+  final Value<int?> dailyLimitBytes;
+  final Value<String> thresholdsJson;
+  const DailyAlertSettingsCompanion({
+    this.id = const Value.absent(),
+    this.alertsEnabled = const Value.absent(),
+    this.dailyLimitBytes = const Value.absent(),
+    this.thresholdsJson = const Value.absent(),
+  });
+  DailyAlertSettingsCompanion.insert({
+    required int id,
+    this.alertsEnabled = const Value.absent(),
+    this.dailyLimitBytes = const Value.absent(),
+    this.thresholdsJson = const Value.absent(),
+  }) : id = Value(id);
+  static Insertable<DailyAlertSetting> custom({
+    Expression<int>? id,
+    Expression<bool>? alertsEnabled,
+    Expression<int>? dailyLimitBytes,
+    Expression<String>? thresholdsJson,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (alertsEnabled != null) 'alerts_enabled': alertsEnabled,
+      if (dailyLimitBytes != null) 'daily_limit_bytes': dailyLimitBytes,
+      if (thresholdsJson != null) 'thresholds_json': thresholdsJson,
+    });
+  }
+
+  DailyAlertSettingsCompanion copyWith({
+    Value<int>? id,
+    Value<bool>? alertsEnabled,
+    Value<int?>? dailyLimitBytes,
+    Value<String>? thresholdsJson,
+  }) {
+    return DailyAlertSettingsCompanion(
+      id: id ?? this.id,
+      alertsEnabled: alertsEnabled ?? this.alertsEnabled,
+      dailyLimitBytes: dailyLimitBytes ?? this.dailyLimitBytes,
+      thresholdsJson: thresholdsJson ?? this.thresholdsJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (alertsEnabled.present) {
+      map['alerts_enabled'] = Variable<bool>(alertsEnabled.value);
+    }
+    if (dailyLimitBytes.present) {
+      map['daily_limit_bytes'] = Variable<int>(dailyLimitBytes.value);
+    }
+    if (thresholdsJson.present) {
+      map['thresholds_json'] = Variable<String>(thresholdsJson.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyAlertSettingsCompanion(')
+          ..write('id: $id, ')
+          ..write('alertsEnabled: $alertsEnabled, ')
+          ..write('dailyLimitBytes: $dailyLimitBytes, ')
+          ..write('thresholdsJson: $thresholdsJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1762,6 +2085,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $ReassignmentItemsTable reassignmentItems =
       $ReassignmentItemsTable(this);
+  late final $DailyAlertSettingsTable dailyAlertSettings =
+      $DailyAlertSettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1771,6 +2096,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sessions,
     reassignmentOps,
     reassignmentItems,
+    dailyAlertSettings,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([

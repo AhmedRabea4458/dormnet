@@ -2,6 +2,9 @@ import 'package:get_it/get_it.dart';
 
 import '../core/database/app_database.dart';
 import '../core/services/wifi_traffic_service.dart';
+import '../features/alerts/data/datasources/alert_settings_local_datasource.dart';
+import '../features/alerts/data/repositories/alert_settings_repository.dart';
+import '../features/alerts/domain/usecases/calculate_daily_usage.dart';
 import '../features/analytics/data/datasources/analytics_local_datasource.dart';
 import '../features/analytics/data/repositories/analytics_repository_impl.dart';
 import '../features/analytics/domain/repositories/analytics_repository.dart';
@@ -47,6 +50,10 @@ void configureDependencies() {
     () => AnalyticsLocalDataSource(AppDatabase.instance),
   );
 
+  getIt.registerLazySingleton<AlertSettingsLocalDataSource>(
+    () => AlertSettingsLocalDataSource(AppDatabase.instance),
+  );
+
   getIt.registerLazySingleton<SessionsLocalDataSource>(
     () => SessionsLocalDataSource(AppDatabase.instance),
   );
@@ -72,6 +79,17 @@ void configureDependencies() {
   );
   getIt.registerLazySingleton<AnalyticsRepository>(
     () => AnalyticsRepositoryImpl(dataSource: getIt<AnalyticsLocalDataSource>()),
+  );
+  getIt.registerLazySingleton<AlertSettingsRepository>(
+    () => AlertSettingsRepository(
+      localDataSource: getIt<AlertSettingsLocalDataSource>(),
+    ),
+  );
+  getIt.registerLazySingleton<DailyUsageCalculator>(
+    () => DailyUsageCalculator(
+      analyticsLocalDataSource: getIt<AnalyticsLocalDataSource>(),
+      settingsRepository: getIt<AlertSettingsRepository>(),
+    ),
   );
   getIt.registerLazySingleton<NetworksRepository>(
     () => NetworksRepository(
