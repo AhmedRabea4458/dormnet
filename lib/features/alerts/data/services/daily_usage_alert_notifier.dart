@@ -13,13 +13,35 @@ class AlertDeliveryResult {
   static const deliveredOk = AlertDeliveryResult(delivered: true);
 }
 
-/// Abstraction for posting local daily usage alert notifications.
+/// Current Android notification permission / channel status.
+class AlertNotificationPermissionStatus {
+  final bool enabled;
+  final String? reason;
+
+  const AlertNotificationPermissionStatus({
+    required this.enabled,
+    this.reason,
+  });
+
+  static const granted = AlertNotificationPermissionStatus(enabled: true);
+  static const unknown = AlertNotificationPermissionStatus(
+    enabled: false,
+    reason: 'unknown',
+  );
+}
+
+/// Abstraction for posting local daily usage alert notifications and reading
+/// system notification status.
 abstract interface class DailyUsageAlertNotifier {
   Future<AlertDeliveryResult> showAlert({
     required int notificationId,
     required String title,
     required String body,
   });
+
+  Future<AlertNotificationPermissionStatus> checkPermissionStatus();
+
+  Future<bool> openNotificationSettings();
 }
 
 /// Native Android implementation backed by `DailyUsageAlertNotifier.kt` on the
@@ -68,6 +90,39 @@ class NativeDailyUsageAlertNotifier implements DailyUsageAlertNotifier {
         delivered: false,
         reason: 'delivery_failed',
       );
+    }
+  }
+
+  @override
+  Future<AlertNotificationPermissionStatus> checkPermissionStatus() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'getAlertNotificationStatus',
+      );
+      if (result == null) {
+        return AlertNotificationPermissionStatus.unknown;
+      }
+      return AlertNotificationPermissionStatus(
+        enabled: result['enabled'] as bool? ?? false,
+        reason: result['reason'] as String?,
+      );
+    } on MissingPluginException {
+      return const AlertNotificationPermissionStatus(
+        enabled: false,
+        reason: 'unsupported_platform',
+      );
+    } catch (_) {
+      return AlertNotificationPermissionStatus.unknown;
+    }
+  }
+
+  @override
+  Future<bool> openNotificationSettings() async {
+    try {
+      final opened = await _channel.invokeMethod<bool>('openNotificationSettings');
+      return opened ?? false;
+    } catch (_) {
+      return false;
     }
   }
 }

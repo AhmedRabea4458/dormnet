@@ -125,6 +125,28 @@ class DeviceChannelHandler(
                 }
             }
 
+            "getAlertNotificationStatus" -> {
+                try {
+                    val status = DailyUsageAlertNotifier.canPostNotifications(activity)
+                    result.success(
+                        mapOf(
+                            "enabled" to status.delivered,
+                            "reason" to status.reason,
+                        )
+                    )
+                } catch (_: Exception) {
+                    result.success(mapOf("enabled" to false, "reason" to "unknown"))
+                }
+            }
+
+            "openNotificationSettings" -> {
+                try {
+                    result.success(DailyUsageAlertNotifier.openNotificationSettings(activity))
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+
             "consumeUiAction" -> {
                 try {
                     val fromIntent = pendingIntentAction

@@ -75,7 +75,35 @@ object DailyUsageAlertNotifier {
             return DeliveryResult(delivered = false, reason = "notifications_disabled")
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                return DeliveryResult(delivered = false, reason = "channel_disabled")
+            }
+        }
+
         return DeliveryResult(delivered = true)
+    }
+
+    /** Opens the system notification settings screen for this app. */
+    @JvmStatic
+    fun openNotificationSettings(context: Context): Boolean {
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.content.Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                }
+            } else {
+                android.content.Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = android.net.Uri.fromParts("package", context.packageName, null)
+                }
+            }
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**

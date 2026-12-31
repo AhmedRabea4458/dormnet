@@ -40,6 +40,13 @@ class _FakeNotifier implements DailyUsageAlertNotifier {
     }
     return result;
   }
+
+  @override
+  Future<AlertNotificationPermissionStatus> checkPermissionStatus() async =>
+      AlertNotificationPermissionStatus.granted;
+
+  @override
+  Future<bool> openNotificationSettings() async => true;
 }
 
 class _ThrowingAnalyticsDataSource extends AnalyticsLocalDataSource {

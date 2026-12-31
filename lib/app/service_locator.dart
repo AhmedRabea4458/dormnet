@@ -8,6 +8,7 @@ import '../features/alerts/data/repositories/alert_settings_repository.dart';
 import '../features/alerts/data/services/daily_usage_alert_notifier.dart';
 import '../features/alerts/domain/usecases/calculate_daily_usage.dart';
 import '../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
+import '../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../features/analytics/data/datasources/analytics_local_datasource.dart';
 import '../features/analytics/data/repositories/analytics_repository_impl.dart';
 import '../features/analytics/domain/repositories/analytics_repository.dart';
@@ -140,5 +141,12 @@ void configureDependencies() {
   );
   getIt.registerFactory<UsageAnalysisCubit>(
     () => UsageAnalysisCubit(repository: getIt()),
+  );
+  getIt.registerFactory<DailyAlertsCubit>(
+    () => DailyAlertsCubit(
+      settingsRepository: getIt<AlertSettingsRepository>(),
+      calculator: getIt<DailyUsageCalculator>(),
+      notifier: getIt<DailyUsageAlertNotifier>(),
+    ),
   );
 }

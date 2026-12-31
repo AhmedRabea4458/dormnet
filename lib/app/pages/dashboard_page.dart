@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/database/app_database.dart';
+import '../../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
+import '../../features/alerts/presentation/cubit/daily_alerts_state.dart';
+import '../../features/alerts/presentation/pages/alerts_settings_page.dart';
+import '../../features/alerts/presentation/widgets/daily_usage_alert_card.dart';
 import '../../features/analytics/presentation/cubit/usage_overview_cubit.dart';
 import '../../features/analytics/presentation/cubit/usage_overview_state.dart';
 import '../../features/analytics/presentation/widgets/usage_overview_card.dart';
@@ -47,6 +51,9 @@ class _DashboardPageState extends State<DashboardPage>
   late final UsageOverviewCubit _usageOverview;
   StreamSubscription<UsageOverviewState>? _usageOverviewSubscription;
 
+  DailyAlertsCubit? _dailyAlerts;
+  StreamSubscription<DailyAlertsState>? _dailyAlertsSubscription;
+
   WifiDetection? _pendingDetection;
   String? _handledSsid;
 
@@ -66,6 +73,13 @@ class _DashboardPageState extends State<DashboardPage>
     _usageOverviewSubscription = _usageOverview.stream.listen((state) {
       if (mounted) setState(() {});
     });
+    if (getIt.isRegistered<DailyAlertsCubit>()) {
+      _dailyAlerts = getIt<DailyAlertsCubit>();
+      _dailyAlertsSubscription = _dailyAlerts!.stream.listen((_) {
+        if (mounted) setState(() {});
+      });
+      _dailyAlerts!.load();
+    }
     WidgetsBinding.instance.addObserver(this);
 
     _monitoring.initialize();
@@ -78,6 +92,7 @@ class _DashboardPageState extends State<DashboardPage>
     if (state == AppLifecycleState.resumed) {
       _monitoring.refresh();
       _usageOverview.load();
+      _dailyAlerts?.load();
     }
   }
 
@@ -88,6 +103,7 @@ class _DashboardPageState extends State<DashboardPage>
 
     if (!state.isMonitoring && !state.isBusy) {
       _usageOverview.load();
+      _dailyAlerts?.load();
     }
 
     final pendingSsid = state.pendingAddNetworkSsid;
@@ -196,9 +212,11 @@ class _DashboardPageState extends State<DashboardPage>
     _monitoringSubscription?.cancel();
     _networksSubscription?.cancel();
     _usageOverviewSubscription?.cancel();
+    _dailyAlertsSubscription?.cancel();
     _monitoring.close();
     _networks.close();
     _usageOverview.close();
+    _dailyAlerts?.close();
     super.dispose();
   }
 
@@ -316,6 +334,17 @@ class _DashboardPageState extends State<DashboardPage>
     return null;
   }
 
+  Future<void> _openAlertsSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const AlertsSettingsPage(),
+      ),
+    );
+    if (mounted) {
+      _dailyAlerts?.load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final monitoring = _monitoring.state;
@@ -327,6 +356,14 @@ class _DashboardPageState extends State<DashboardPage>
       appBar: AppBar(
         title: const Text('NetScope'),
         centerTitle: true,
+        actions: [
+          if (_dailyAlerts != null)
+            IconButton(
+              icon: const Icon(Icons.notifications_outlined),
+              tooltip: 'Daily Usage Alerts',
+              onPressed: _openAlertsSettings,
+            ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -473,6 +510,16 @@ class _DashboardPageState extends State<DashboardPage>
                 onFilterChanged: _usageOverview.changeDateFilter,
                 onRetry: () => _usageOverview.load(),
               ),
+
+              if (_dailyAlerts != null) ...[
+                const SizedBox(height: 16),
+                DailyUsageAlertCard(
+                  settings: _dailyAlerts!.state.settings,
+                  status: _dailyAlerts!.state.usageStatus,
+                  isLoading: _dailyAlerts!.state.isLoading,
+                  onTap: _openAlertsSettings,
+                ),
+              ],
 
               const SizedBox(height: 16),
             ],
