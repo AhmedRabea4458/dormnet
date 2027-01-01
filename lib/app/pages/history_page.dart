@@ -18,17 +18,20 @@ import '../../features/sessions/presentation/widgets/reassign_sheet.dart';
 import '../../features/sessions/presentation/widgets/session_card.dart';
 import '../../features/sessions/presentation/widgets/session_details_sheet.dart';
 import '../service_locator.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class HistoryPage extends StatefulWidget {
   final SessionsRepository? sessionsRepository;
   final NetworksRepository? networksRepository;
   final ReassignmentRepository? reassignmentRepository;
+  final DateTime? referenceTime;
 
   const HistoryPage({
     super.key,
     this.sessionsRepository,
     this.networksRepository,
     this.reassignmentRepository,
+    this.referenceTime,
   });
 
   @override
@@ -153,11 +156,12 @@ class _HistoryPageState extends State<HistoryPage> {
     final colorScheme = theme.colorScheme;
     final sessionsState = _sessionsCubit.state;
 
+    final l10n = AppLocalizations.of(context);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Session History'),
+          title: Text(l10n.historyTitle),
           centerTitle: false,
           titleSpacing: NetScopeTokens.pageHorizontalMargin,
           actions: [
@@ -181,16 +185,16 @@ class _HistoryPageState extends State<HistoryPage> {
             indicatorSize: TabBarIndicatorSize.tab,
             indicatorWeight: 2,
             dividerColor: colorScheme.outlineVariant,
-            tabs: const [
+            tabs: [
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.list_alt_rounded, size: 17),
-                    SizedBox(width: 6),
+                    const Icon(Icons.list_alt_rounded, size: 17),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'Sessions',
+                        l10n.tabSessions,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -202,11 +206,11 @@ class _HistoryPageState extends State<HistoryPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.bar_chart_rounded, size: 17),
-                    SizedBox(width: 6),
+                    const Icon(Icons.bar_chart_rounded, size: 17),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        'Usage Analysis',
+                        l10n.tabUsageAnalysis,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -432,7 +436,7 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               const SizedBox(height: 14),
               Text(
-                'No sessions recorded yet',
+                AppLocalizations.of(context).noSessionsRecorded,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
@@ -783,7 +787,7 @@ class _AddManualEntryFabState extends State<_AddManualEntryFab> {
     return FloatingActionButton.extended(
       onPressed: widget.onTap,
       icon: const Icon(Icons.add_rounded, size: 20),
-      label: const Text('Add Usage'),
+      label: Text(AppLocalizations.of(context).addUsage),
       tooltip: 'Add manual historical usage entry',
     );
   }

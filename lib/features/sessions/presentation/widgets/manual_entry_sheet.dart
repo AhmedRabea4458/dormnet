@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/repositories/sessions_repository.dart';
 
@@ -359,7 +360,9 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _isEdit ? 'Edit Manual Usage' : 'Add Manual Usage',
+                          _isEdit
+                              ? AppLocalizations.of(context).manualEntryEditTitle
+                              : AppLocalizations.of(context).manualEntryAddTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(
@@ -670,7 +673,9 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                               )
                             : const Icon(Icons.save_outlined, size: 18),
                         label: Text(
-                          _isEdit ? 'Save Changes' : 'Save Entry',
+                          _isEdit
+                              ? AppLocalizations.of(context).manualEntrySaveChanges
+                              : AppLocalizations.of(context).manualEntrySaveEntry,
                         ),
                       ),
                     ],

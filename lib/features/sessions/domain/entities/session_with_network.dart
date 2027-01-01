@@ -22,6 +22,11 @@ class SessionWithNetwork {
   /// True when this is an automatic live monitoring session.
   bool get isMeasured => !isManual && !isRecovered;
 
+  /// True when this record is eligible for network reassignment (PD-01: only
+  /// measured unassigned sessions can be reassigned; recovered records are
+  /// unverified and read-only, and manual records are edited directly).
+  bool get canReassign => session.networkId == null && isMeasured;
+
   /// True when the session has user-provided or measured start/end time.
   /// False for date-only manual entries.
   bool get hasExactTimestamps => session.hasExactTimestamps;

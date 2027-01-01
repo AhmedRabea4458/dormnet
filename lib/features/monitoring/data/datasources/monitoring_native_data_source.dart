@@ -43,6 +43,20 @@ class MonitoringDataSourceImpl implements MonitoringDataSource {
       wifiTrafficService.ensurePermissions();
 
   @override
+  Future<LocationPermissionStatus> getLocationPermissionStatus() =>
+      wifiTrafficService.getLocationPermissionStatus();
+
+  @override
+  Future<LocationPermissionStatus> requestLocationPermission() =>
+      wifiTrafficService.requestLocationPermission();
+
+  @override
+  Future<bool> openLocationSettings({bool locationServices = false}) =>
+      wifiTrafficService.openLocationSettings(
+        locationServices: locationServices,
+      );
+
+  @override
   Future<bool> assignSessionNetwork({
     required String sessionUuid,
     required int? networkId,

@@ -43,7 +43,11 @@ class _StubAlertNotifier implements DailyUsageAlertNotifier {
       AlertNotificationPermissionStatus.granted;
 
   @override
-  Future<bool> openNotificationSettings() async => true;
+  Future<AlertNotificationPermissionStatus> requestPermission() async =>
+      AlertNotificationPermissionStatus.granted;
+
+  @override
+  Future<bool> openNotificationSettings({bool openChannel = false}) async => true;
 
   @override
   Future<AlertDeliveryResult> showAlert({

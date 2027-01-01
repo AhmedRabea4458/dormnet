@@ -59,6 +59,18 @@ class ControllableWifiService implements WifiTrafficService {
   Future<bool> ensurePermissions() async => true;
 
   @override
+  Future<LocationPermissionStatus> getLocationPermissionStatus() async =>
+      LocationPermissionStatus.allowed;
+
+  @override
+  Future<LocationPermissionStatus> requestLocationPermission() async =>
+      LocationPermissionStatus.allowed;
+
+  @override
+  Future<bool> openLocationSettings({bool locationServices = false}) async =>
+      true;
+
+  @override
   Future<bool> setSavedNetworks(List<SavedNetworkRef> networks) async => true;
 
   @override

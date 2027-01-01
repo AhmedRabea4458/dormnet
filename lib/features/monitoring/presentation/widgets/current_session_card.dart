@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/services/wifi_traffic_service.dart';
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/active_session_state.dart';
@@ -30,6 +31,9 @@ class CurrentSessionCard extends StatelessWidget {
     this.selectedNetworkId,
     this.onNetworkChanged,
     this.onAddNetworkPressed,
+    this.locationPermission,
+    this.onRequestLocationPermission,
+    this.onOpenLocationSettings,
   });
 
   final MonitoringStatus status;
@@ -51,6 +55,9 @@ class CurrentSessionCard extends StatelessWidget {
   final int? selectedNetworkId;
   final ValueChanged<int?>? onNetworkChanged;
   final VoidCallback? onAddNetworkPressed;
+  final LocationPermissionStatus? locationPermission;
+  final VoidCallback? onRequestLocationPermission;
+  final VoidCallback? onOpenLocationSettings;
 
   static String _formatHhMmSs(Duration duration) {
     if (duration.isNegative) return '00:00:00';

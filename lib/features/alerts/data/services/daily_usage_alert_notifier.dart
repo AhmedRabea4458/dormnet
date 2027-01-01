@@ -13,6 +13,30 @@ class AlertDeliveryResult {
   static const deliveredOk = AlertDeliveryResult(delivered: true);
 }
 
+/// Normalized notification readiness state exposed to the UI (UX-04).
+enum NotificationReadiness {
+  /// Notifications and the `daily_usage_alerts` channel are enabled.
+  allowed,
+
+  /// Runtime permission has not been requested yet (never show "denied").
+  notRequested,
+
+  /// Runtime permission was denied once; an in-app prompt can still be shown.
+  denied,
+
+  /// Runtime permission is blocked by Android; user must open system settings.
+  permanentlyDenied,
+
+  /// App-level notifications are turned off in Android system settings.
+  notificationsDisabled,
+
+  /// The `daily_usage_alerts` notification channel is turned off in settings.
+  channelDisabled,
+
+  /// Status has not been loaded yet or platform does not expose readiness.
+  unknown,
+}
+
 /// Current Android notification permission / channel status.
 class AlertNotificationPermissionStatus {
   final bool enabled;
@@ -23,11 +47,43 @@ class AlertNotificationPermissionStatus {
     this.reason,
   });
 
-  static const granted = AlertNotificationPermissionStatus(enabled: true);
+  static const granted = AlertNotificationPermissionStatus(
+    enabled: true,
+    reason: 'allowed',
+  );
+  static const notRequested = AlertNotificationPermissionStatus(
+    enabled: false,
+    reason: 'not_requested',
+  );
   static const unknown = AlertNotificationPermissionStatus(
     enabled: false,
     reason: 'unknown',
   );
+
+  NotificationReadiness get readiness {
+    if (enabled) return NotificationReadiness.allowed;
+    return switch (reason) {
+      'not_requested' => NotificationReadiness.notRequested,
+      'denied' => NotificationReadiness.denied,
+      'permanently_denied' ||
+      'permission_denied' =>
+        NotificationReadiness.permanentlyDenied,
+      'notifications_disabled' => NotificationReadiness.notificationsDisabled,
+      'channel_disabled' => NotificationReadiness.channelDisabled,
+      _ => NotificationReadiness.unknown,
+    };
+  }
+
+  /// True when Android can display an in-app runtime permission dialog.
+  bool get canRequestInApp =>
+      readiness == NotificationReadiness.notRequested ||
+      readiness == NotificationReadiness.denied;
+
+  /// True when recovery requires opening Android notification/channel settings.
+  bool get requiresSystemSettings =>
+      readiness == NotificationReadiness.permanentlyDenied ||
+      readiness == NotificationReadiness.notificationsDisabled ||
+      readiness == NotificationReadiness.channelDisabled;
 }
 
 /// Abstraction for posting local daily usage alert notifications and reading
@@ -41,7 +97,9 @@ abstract interface class DailyUsageAlertNotifier {
 
   Future<AlertNotificationPermissionStatus> checkPermissionStatus();
 
-  Future<bool> openNotificationSettings();
+  Future<AlertNotificationPermissionStatus> requestPermission();
+
+  Future<bool> openNotificationSettings({bool openChannel = false});
 }
 
 /// Native Android implementation backed by `DailyUsageAlertNotifier.kt` on the
@@ -117,9 +175,35 @@ class NativeDailyUsageAlertNotifier implements DailyUsageAlertNotifier {
   }
 
   @override
-  Future<bool> openNotificationSettings() async {
+  Future<AlertNotificationPermissionStatus> requestPermission() async {
     try {
-      final opened = await _channel.invokeMethod<bool>('openNotificationSettings');
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'requestNotificationPermission',
+      );
+      if (result == null) {
+        return checkPermissionStatus();
+      }
+      return AlertNotificationPermissionStatus(
+        enabled: result['enabled'] as bool? ?? false,
+        reason: result['reason'] as String?,
+      );
+    } on MissingPluginException {
+      return const AlertNotificationPermissionStatus(
+        enabled: false,
+        reason: 'unsupported_platform',
+      );
+    } catch (_) {
+      return checkPermissionStatus();
+    }
+  }
+
+  @override
+  Future<bool> openNotificationSettings({bool openChannel = false}) async {
+    try {
+      final opened = await _channel.invokeMethod<bool>(
+        'openNotificationSettings',
+        {'openChannel': openChannel},
+      );
       return opened ?? false;
     } catch (_) {
       return false;

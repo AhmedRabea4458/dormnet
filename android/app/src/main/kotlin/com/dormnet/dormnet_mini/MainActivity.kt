@@ -25,6 +25,15 @@ class MainActivity : FlutterActivity() {
         channelHandler?.handleOpenIntent(intent)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        channelHandler?.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
         channelHandler?.detach()
         channelHandler = null

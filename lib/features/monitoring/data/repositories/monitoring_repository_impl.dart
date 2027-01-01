@@ -44,6 +44,18 @@ class MonitoringRepositoryImpl implements MonitoringRepository {
       dataSource.ensurePermissions();
 
   @override
+  Future<LocationPermissionStatus> getLocationPermissionStatus() =>
+      dataSource.getLocationPermissionStatus();
+
+  @override
+  Future<LocationPermissionStatus> requestLocationPermission() =>
+      dataSource.requestLocationPermission();
+
+  @override
+  Future<bool> openLocationSettings({bool locationServices = false}) =>
+      dataSource.openLocationSettings(locationServices: locationServices);
+
+  @override
   Future<bool> assignSessionNetwork({
     required String sessionUuid,
     required int? networkId,

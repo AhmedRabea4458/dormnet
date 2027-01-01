@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
 
@@ -10,6 +11,8 @@ import '../../domain/entities/daily_usage_status.dart';
 class DailyUsageAlertCard extends StatelessWidget {
   final DailyUsageAlertSettings settings;
   final DailyUsageStatus? status;
+  final AlertNotificationPermissionStatus? permissionStatus;
+  final VoidCallback? onRequestPermission;
   final bool isLoading;
   final VoidCallback onTap;
 
@@ -17,6 +20,8 @@ class DailyUsageAlertCard extends StatelessWidget {
     super.key,
     required this.settings,
     required this.status,
+    this.permissionStatus,
+    this.onRequestPermission,
     this.isLoading = false,
     required this.onTap,
   });

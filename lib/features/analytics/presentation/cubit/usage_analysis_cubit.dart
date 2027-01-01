@@ -22,11 +22,18 @@ class UsageAnalysisCubit extends Cubit<UsageAnalysisState> {
 
   final AnalyticsRepository _repository;
   bool _disposed = false;
+  bool _hasLoadedOnce = false;
 
   /// Runs the current period + network filter against the repository.
-  Future<void> load() async {
+  ///
+  /// When [silent] is true and data has already loaded without error, retains
+  /// existing analysis figures without showing a blanking loading spinner
+  /// (UX-06).
+  Future<void> load({bool silent = false}) async {
     if (_disposed) return;
-    emit(state.copyWith(isLoading: true, clearErrorMessage: true));
+    if (!silent || !_hasLoadedOnce || state.errorMessage != null) {
+      emit(state.copyWith(isLoading: true, clearErrorMessage: true));
+    }
 
     try {
       final (start, end) = state.filter.toDateRange();
@@ -39,7 +46,12 @@ class UsageAnalysisCubit extends Cubit<UsageAnalysisState> {
         unassignedOnly: unassignedOnly,
       );
       if (_disposed) return;
-      emit(state.copyWith(data: data, isLoading: false));
+      _hasLoadedOnce = true;
+      emit(state.copyWith(
+        data: data,
+        isLoading: false,
+        clearErrorMessage: true,
+      ));
     } on ArgumentError {
       // Custom range where start > end: keep the previous numbers untouched.
       if (_disposed) return;
