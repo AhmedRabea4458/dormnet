@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formatters.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Local audit trail of network reassignments (newest first).
-///
-/// Every row is one user action; a multi-session change is a single row, and an
-/// undone change stays visible with an "Undone" badge instead of disappearing.
 class ClassificationChangesSheet extends StatelessWidget {
   final ReassignmentRepository repository;
 
@@ -27,13 +25,29 @@ class ClassificationChangesSheet extends StatelessWidget {
     );
   }
 
+  String _localizedTargetName(
+    ReassignmentHistoryEntry entry,
+    AppLocalizations l10n,
+  ) {
+    if (entry.targetNetworkId == null ||
+        entry.targetNetworkName == 'Unknown Network') {
+      return l10n.unknownNetwork;
+    }
+    if (entry.targetNetworkName == 'Deleted network') {
+      return l10n.deletedNetwork;
+    }
+    return entry.targetNetworkName;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,21 +56,24 @@ class ClassificationChangesSheet extends StatelessWidget {
               children: [
                 const Icon(Icons.history_rounded, color: Colors.indigo),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Classification changes',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    l10n.classificationChangesTitle,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
+                  tooltip: l10n.commonClose,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
             Text(
-              'Local record of reassignments. It never leaves this device.',
+              l10n.classificationChangesSubtitle,
               style: TextStyle(fontSize: 12, color: theme.hintColor),
             ),
             const SizedBox(height: 12),
@@ -74,7 +91,7 @@ class ClassificationChangesSheet extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
-                        'Could not load the change history.',
+                        l10n.classificationChangesLoadError,
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     );
@@ -86,7 +103,7 @@ class ClassificationChangesSheet extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 28),
                       child: Center(
                         child: Text(
-                          'No classification changes yet.',
+                          l10n.classificationChangesEmpty,
                           style: TextStyle(fontSize: 13, color: theme.hintColor),
                         ),
                       ),
@@ -99,6 +116,15 @@ class ClassificationChangesSheet extends StatelessWidget {
                     separatorBuilder: (_, _) => const Divider(height: 18),
                     itemBuilder: (context, index) {
                       final entry = entries[index];
+                      final targetName = _localizedTargetName(entry, l10n);
+                      final dateStr = AppFormatters.formatDate(
+                        entry.createdAt,
+                        locale: locale,
+                      );
+                      final timeStr = AppFormatters.formatTime(
+                        entry.createdAt,
+                        locale: locale,
+                      );
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -115,9 +141,10 @@ class ClassificationChangesSheet extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${entry.sessionCount} '
-                                  '${entry.sessionCount == 1 ? 'session' : 'sessions'}'
-                                  ' → ${entry.targetNetworkName}',
+                                  l10n.classificationChangesEntry(
+                                    entry.sessionCount,
+                                    targetName,
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -125,9 +152,8 @@ class ClassificationChangesSheet extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${AppFormatters.formatDate(entry.createdAt)} '
-                                  '• ${AppFormatters.formatTime(entry.createdAt)}'
-                                  '${entry.isUndone ? ' • Undone' : ''}',
+                                  '$dateStr • $timeStr'
+                                  '${entry.isUndone ? ' • ${l10n.undone}' : ''}',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.hintColor,

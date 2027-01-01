@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../datasources/sessions_local_datasource.dart';
 
 /// Raised when a reassignment request cannot be applied safely.
 class ReassignmentException implements Exception {
   final String message;
-  const ReassignmentException(this.message);
+  final AppErrorCode? code;
+  const ReassignmentException(this.message, {this.code});
 
   @override
   String toString() => message;
@@ -49,7 +51,10 @@ class ReassignmentRepository {
   }) async {
     final ids = sessionIds.toSet().toList(growable: false);
     if (ids.isEmpty) {
-      throw const ReassignmentException('Select at least one session.');
+      throw const ReassignmentException(
+        'Select at least one session.',
+        code: AppErrorCode.reassignSelectAtLeastOne,
+      );
     }
 
     return _localDataSource.transaction(() async {
@@ -57,6 +62,7 @@ class ReassignmentRepository {
       if (network == null) {
         throw const ReassignmentException(
           'The selected network no longer exists.',
+          code: AppErrorCode.reassignNetworkMissing,
         );
       }
 
@@ -65,11 +71,13 @@ class ReassignmentRepository {
       if (rows.length != ids.length) {
         throw const ReassignmentException(
           'Some selected sessions no longer exist. Reload and try again.',
+          code: AppErrorCode.reassignSessionsMissing,
         );
       }
       if (rows.any((s) => s.networkId != null)) {
         throw const ReassignmentException(
           'Only unassigned sessions can be reassigned.',
+          code: AppErrorCode.reassignOnlyUnassigned,
         );
       }
 
@@ -107,10 +115,16 @@ class ReassignmentRepository {
     return _localDataSource.transaction(() async {
       final operation = await _localDataSource.getReassignmentOpById(operationId);
       if (operation == null) {
-        throw const ReassignmentException('This change no longer exists.');
+        throw const ReassignmentException(
+          'This change no longer exists.',
+          code: AppErrorCode.reassignOperationMissing,
+        );
       }
       if (operation.undoneAt != null) {
-        throw const ReassignmentException('This change was already undone.');
+        throw const ReassignmentException(
+          'This change was already undone.',
+          code: AppErrorCode.reassignAlreadyUndone,
+        );
       }
 
       final items = await _localDataSource.getReassignmentItems(operationId);

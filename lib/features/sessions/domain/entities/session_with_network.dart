@@ -1,4 +1,5 @@
 import '../../../../core/database/app_database.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Represents a session along with its associated network metadata.
 class SessionWithNetwork {
@@ -37,5 +38,15 @@ class SessionWithNetwork {
       return 'Unassigned';
     }
     return network?.name ?? 'Unknown Network';
+  }
+
+  /// Localized network display name for UI surfaces.
+  String localizedNetworkName(AppLocalizations l10n) {
+    if (session.networkId == null) {
+      if (isRecovered) return l10n.unassignedRecovered;
+      if (isManual) return l10n.unassignedManual;
+      return l10n.unassigned;
+    }
+    return network?.name ?? l10n.unknownNetwork;
   }
 }

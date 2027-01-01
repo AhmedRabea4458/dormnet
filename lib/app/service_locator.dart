@@ -28,12 +28,18 @@ import '../features/sessions/data/datasources/sessions_native_datasource.dart';
 import '../features/sessions/data/repositories/reassignment_repository.dart';
 import '../features/sessions/data/repositories/sessions_repository.dart';
 import '../features/sessions/presentation/cubit/sessions_cubit.dart';
+import 'settings/app_settings_controller.dart';
 
 /// Central service locator for the four features.
 final getIt = GetIt.instance;
 
 /// Registers every shared dependency.
-void configureDependencies() {
+void configureDependencies({AppSettingsController? settingsController}) {
+  if (!getIt.isRegistered<AppSettingsController>()) {
+    getIt.registerSingleton<AppSettingsController>(
+      settingsController ?? AppSettingsController.inMemory(),
+    );
+  }
   if (getIt.isRegistered<SessionsRepository>()) return;
 
   // ── Services & data sources ────────────────────────────────────────────
@@ -109,6 +115,7 @@ void configureDependencies() {
       calculator: getIt<DailyUsageCalculator>(),
       deliveryStore: getIt<AlertDeliveryLocalDataSource>(),
       notifier: getIt<DailyUsageAlertNotifier>(),
+      localeResolver: () => getIt<AppSettingsController>().resolvedLocale,
     ),
   );
   getIt.registerLazySingleton<NetworksRepository>(

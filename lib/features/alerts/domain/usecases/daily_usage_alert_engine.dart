@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show Locale;
 
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/reporting_time.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/datasources/alert_delivery_local_datasource.dart';
 import '../../data/repositories/alert_settings_repository.dart';
 import '../../data/services/daily_usage_alert_notifier.dart';
@@ -31,6 +33,7 @@ class DailyUsageAlertEngine {
   final DailyUsageCalculator _calculator;
   final AlertDeliveryLocalDataSource _deliveryStore;
   final DailyUsageAlertNotifier _notifier;
+  final Locale Function() _localeResolver;
 
   /// Serializes overlapping evaluations so two triggers never race to send the
   /// same notification twice.
@@ -41,10 +44,12 @@ class DailyUsageAlertEngine {
     required DailyUsageCalculator calculator,
     required AlertDeliveryLocalDataSource deliveryStore,
     required DailyUsageAlertNotifier notifier,
+    Locale Function()? localeResolver,
   })  : _settingsRepository = settingsRepository,
         _calculator = calculator,
         _deliveryStore = deliveryStore,
-        _notifier = notifier;
+        _notifier = notifier,
+        _localeResolver = localeResolver ?? (() => const Locale('en'));
 
   /// Evaluates current `Africa/Cairo` daily usage and notifies every newly
   /// crossed eligible threshold in ascending order.
@@ -120,12 +125,17 @@ class DailyUsageAlertEngine {
       if (alreadyDelivered.contains(threshold)) continue;
 
       final notificationId = stableNotificationId(dayKey, threshold);
+      final locale = _localeResolver();
+      final l10n = lookupAppLocalizations(
+        locale.languageCode == 'ar' ? const Locale('ar') : const Locale('en'),
+      );
       final title = threshold >= 100
-          ? 'Daily data limit reached ($threshold%)'
-          : 'Daily data usage alert ($threshold%)';
-      final body =
-          'Used ${AppFormatters.formatBytes(usedBytes)} of '
-          '${AppFormatters.formatBytes(limitBytes)} today (Africa/Cairo).';
+          ? l10n.alertTitleLimitReached(threshold)
+          : l10n.alertTitleUsage(threshold);
+      final body = l10n.alertBodyUsage(
+        AppFormatters.formatBytes(usedBytes, locale: l10n.localeName),
+        AppFormatters.formatBytes(limitBytes, locale: l10n.localeName),
+      );
 
       final result = await _notifier.showAlert(
         notificationId: notificationId,

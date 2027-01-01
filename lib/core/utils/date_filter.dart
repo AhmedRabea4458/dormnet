@@ -1,3 +1,4 @@
+import '../../l10n/generated/app_localizations.dart';
 import 'formatters.dart';
 import 'reporting_time.dart';
 
@@ -23,27 +24,27 @@ class DateFilterValue {
     this.customEnd,
   });
 
-  String get label {
+  String label(AppLocalizations l10n) {
     switch (type) {
       case DateFilterType.today:
-        return 'Today';
+        return l10n.dateToday;
       case DateFilterType.yesterday:
-        return 'Yesterday';
+        return l10n.dateYesterday;
       case DateFilterType.thisWeek:
-        return 'This Week';
+        return l10n.dateThisWeek;
       case DateFilterType.last7Days:
-        return 'Last 7 Days';
+        return l10n.dateLast7Days;
       case DateFilterType.last30Days:
-        return 'Last 30 Days';
+        return l10n.dateLast30Days;
       case DateFilterType.thisMonth:
-        return 'This Month';
+        return l10n.dateThisMonth;
       case DateFilterType.allTime:
-        return 'All Time';
+        return l10n.dateAllTime;
       case DateFilterType.custom:
         if (customStart != null && customEnd != null) {
-          return '${AppFormatters.formatDate(customStart!)} – ${AppFormatters.formatDate(customEnd!)}';
+          return '${AppFormatters.formatDate(customStart!, locale: l10n.localeName)} – ${AppFormatters.formatDate(customEnd!, locale: l10n.localeName)}';
         }
-        return 'Custom Range';
+        return l10n.dateCustomRange;
     }
   }
 

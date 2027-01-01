@@ -6,13 +6,15 @@ import '../../../../app/service_locator.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
 import '../../../../core/widgets/usage_bar_chart.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/repositories/analytics_repository.dart';
 import '../cubit/usage_analysis_cubit.dart';
 import '../cubit/usage_analysis_state.dart';
 
-/// Usage Analysis tab: aggregates every matching session (not just the latest
-/// one) over a device-local date range and an optional network filter.
+/// Usage Analysis tab: aggregates every matching session over an
+/// `Africa/Cairo` reporting-day date range and an optional network filter.
 class UsageAnalysisTab extends StatefulWidget {
   final AnalyticsRepository? analyticsRepository;
   final List<Network> networks;
@@ -35,9 +37,6 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     DateFilterType.custom,
   ];
 
-  /// Filters, aggregates and load/error state live in the feature cubit;
-  /// this widget only renders them and forwards user actions. The tab owns
-  /// its cubit because it is self-contained inside the History screen.
   late final UsageAnalysisCubit _cubit;
   StreamSubscription<UsageAnalysisState>? _cubitSubscription;
 
@@ -94,17 +93,17 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     await _cubit.changeDateFilter(DateFilterValue(type: type));
   }
 
-  String get _networkLabel {
+  String _networkLabel(AppLocalizations l10n) {
     final networkFilter = _cubit.state.networkFilter;
     if (networkFilter == UsageAnalysisState.unassignedNetworkValue) {
-      return 'Unassigned';
+      return l10n.unassigned;
     }
-    if (networkFilter == null) return 'All Networks';
+    if (networkFilter == null) return l10n.filterAllNetworks;
     return widget.networks
             .where((n) => n.id == networkFilter)
             .firstOrNull
             ?.name ??
-        'Deleted network';
+        l10n.deletedNetwork;
   }
 
   Future<void> _resetFilters() async {
@@ -118,7 +117,10 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final state = _cubit.state;
+    final netLabel = _networkLabel(l10n);
 
     final hasActiveFilter = state.networkFilter != null ||
         state.filter.type != DateFilterType.thisWeek;
@@ -127,7 +129,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     return RefreshIndicator(
       onRefresh: _cubit.load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
         children: [
           // ── Filters ────────────────────────────────────────────────
           Card(
@@ -140,18 +142,26 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 14,
+                vertical: 8,
+              ),
               child: Column(
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today_rounded,
-                          size: 18, color: Colors.teal),
+                      const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                        color: Colors.teal,
+                      ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Period:',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
+                      Text(
+                        l10n.filterPeriodLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -171,8 +181,9 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                                   value: type,
                                   child: Text(
                                     type == DateFilterType.custom
-                                        ? 'Custom Range…'
-                                        : DateFilterValue(type: type).label,
+                                        ? '${l10n.dateCustomRange}…'
+                                        : DateFilterValue(type: type)
+                                            .label(l10n),
                                   ),
                                 ),
                             ],
@@ -185,13 +196,18 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   const Divider(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.wifi_rounded,
-                          size: 18, color: Colors.indigo),
+                      const Icon(
+                        Icons.wifi_rounded,
+                        size: 18,
+                        color: Colors.indigo,
+                      ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Network:',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600),
+                      Text(
+                        l10n.filterNetworkLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -206,9 +222,9 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                               fontWeight: FontWeight.w500,
                             ),
                             items: [
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('All Networks'),
+                                child: Text(l10n.filterAllNetworks),
                               ),
                               ...widget.networks.map(
                                 (n) => DropdownMenuItem<int?>(
@@ -216,10 +232,10 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                                   child: Text(n.name),
                                 ),
                               ),
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value:
                                     UsageAnalysisState.unassignedNetworkValue,
-                                child: Text('Unassigned'),
+                                child: Text(l10n.unassigned),
                               ),
                             ],
                             onChanged: _cubit.changeNetworkFilter,
@@ -232,13 +248,13 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                       state.filter.customStart != null &&
                       state.filter.customEnd != null)
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 4, bottom: 2),
                         child: InkWell(
                           onTap: _pickCustomRange,
                           child: Text(
-                            state.filter.label,
+                            state.filter.label(l10n),
                             style: const TextStyle(
                               fontSize: 11,
                               color: Colors.teal,
@@ -255,11 +271,15 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
 
           const SizedBox(height: 12),
 
-          if (state.errorMessage != null)
+          if (state.errorCode != null || state.errorMessage != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                state.errorMessage!,
+                localizeAppError(
+                  l10n,
+                  state.errorCode,
+                  fallbackMessage: state.errorMessage,
+                ),
                 style: TextStyle(fontSize: 12, color: colorScheme.error),
               ),
             ),
@@ -281,7 +301,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
+                padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 24,
                   vertical: 36,
                 ),
@@ -298,8 +318,8 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     const SizedBox(height: 14),
                     Text(
                       hasActiveFilter
-                          ? 'No usage matches these filters'
-                          : 'No usage recorded yet',
+                          ? l10n.analysisNoMatchFilters
+                          : l10n.analysisNoUsageYet,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -309,8 +329,11 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     const SizedBox(height: 6),
                     Text(
                       hasActiveFilter
-                          ? 'No completed sessions match "$_networkLabel" in ${state.filter.label}.'
-                          : 'Completed sessions will appear here as daily traffic analysis.',
+                          ? l10n.analysisNoMatchDetail(
+                              netLabel,
+                              state.filter.label(l10n),
+                            )
+                          : l10n.analysisEmptyDetail,
                       style: TextStyle(
                         fontSize: 13,
                         color: colorScheme.onSurfaceVariant,
@@ -322,7 +345,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                       FilledButton.tonalIcon(
                         onPressed: _resetFilters,
                         icon: const Icon(Icons.clear_all_rounded, size: 18),
-                        label: const Text('Reset Filters'),
+                        label: Text(l10n.resetFilters),
                       ),
                     ],
                   ],
@@ -340,7 +363,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -352,20 +375,28 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                           color: Colors.indigo,
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Usage Analysis',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            l10n.analysisTitle,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const Spacer(),
-                        Text(
-                          '$_networkLabel · ${state.filter.label}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '$netLabel · ${state.filter.label(l10n)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -375,7 +406,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     // Primary Hero: Total Usage
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
+                      padding: const EdgeInsetsDirectional.symmetric(
                         vertical: 12,
                         horizontal: 14,
                       ),
@@ -396,16 +427,20 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                             color: Colors.purple,
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'Total Usage',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: Text(
+                              l10n.totalUsage,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          const Spacer(),
                           Text(
-                            AppFormatters.formatBytes(state.data.totalBytes),
+                            AppFormatters.formatBytes(
+                              state.data.totalBytes,
+                              locale: locale,
+                            ),
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -418,35 +453,36 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
 
                     const SizedBox(height: 10),
 
-                    // Secondary Metrics: Download, Upload, Sessions
                     _MetricRow(
                       icon: Icons.arrow_downward_rounded,
-                      label: 'Download',
+                      label: l10n.metricDownload,
                       value: AppFormatters.formatBytes(
                         state.data.downloadBytes,
+                        locale: locale,
                       ),
                       color: Colors.blue,
                     ),
                     const Divider(height: 12),
                     _MetricRow(
                       icon: Icons.arrow_upward_rounded,
-                      label: 'Upload',
+                      label: l10n.metricUpload,
                       value: AppFormatters.formatBytes(
                         state.data.uploadBytes,
+                        locale: locale,
                       ),
                       color: Colors.orange,
                     ),
                     const Divider(height: 12),
                     _MetricRow(
                       icon: Icons.list_alt_rounded,
-                      label: 'Completed Sessions',
-                      value: '${state.data.sessionCount}',
+                      label: l10n.completedSessions,
+                      value: AppFormatters.formatInt(
+                        state.data.sessionCount,
+                        locale: locale,
+                      ),
                       color: Colors.teal,
                     ),
 
-                    // Record-type breakdown (MAN-04): only shown when
-                    // recovered or manual bytes are present so the view
-                    // stays clean for a pure measured-only history.
                     if (state.data.hasBreakdown) ...[
                       const Divider(height: 20),
                       Row(
@@ -458,7 +494,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Breakdown by source',
+                            l10n.breakdownBySource,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -470,18 +506,22 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                       const SizedBox(height: 8),
                       _MetricRow(
                         icon: Icons.sensors_rounded,
-                        label: 'Measured',
+                        label: l10n.measured,
                         value: AppFormatters.formatBytes(
-                            state.data.measuredBytes),
+                          state.data.measuredBytes,
+                          locale: locale,
+                        ),
                         color: Colors.indigo,
                       ),
                       if (state.data.recoveredBytes > 0) ...[
                         const SizedBox(height: 4),
                         _MetricRow(
                           icon: Icons.restore_rounded,
-                          label: 'Recovered',
+                          label: l10n.recovered,
                           value: AppFormatters.formatBytes(
-                              state.data.recoveredBytes),
+                            state.data.recoveredBytes,
+                            locale: locale,
+                          ),
                           color: Colors.purple,
                         ),
                       ],
@@ -489,9 +529,11 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                         const SizedBox(height: 4),
                         _MetricRow(
                           icon: Icons.edit_note_rounded,
-                          label: 'Manual',
+                          label: l10n.manual,
                           value: AppFormatters.formatBytes(
-                              state.data.manualBytes),
+                            state.data.manualBytes,
+                            locale: locale,
+                          ),
                           color: Colors.teal,
                         ),
                       ],
@@ -499,28 +541,28 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
 
                     const SizedBox(height: 18),
 
-                    // Daily breakdown chart
                     UsageBarChart(dailyUsage: state.data.dailyUsage),
 
                     const SizedBox(height: 12),
 
-                    // Footnote accurately explaining session aggregation & midnight boundary
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
                           Icons.info_outline_rounded,
                           size: 13,
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.7),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.',
+                            l10n.analysisFootnote,
                             style: TextStyle(
                               fontSize: 10.5,
                               height: 1.35,
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                              color: colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.7),
                             ),
                           ),
                         ),
@@ -555,11 +597,12 @@ class _MetricRow extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
-        const Spacer(),
         Text(
           value,
           style: TextStyle(

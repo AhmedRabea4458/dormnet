@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../features/networks/data/repositories/networks_repository.dart';
 import '../features/sessions/data/repositories/sessions_repository.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/history_page.dart';
+import 'pages/settings_page.dart';
 
 class AppShell extends StatefulWidget {
   final NetworksRepository? networksRepository;
@@ -24,6 +26,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return PopScope(
       canPop: _currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -45,6 +48,15 @@ class _AppShellState extends State<AppShell> {
               networksRepository: widget.networksRepository,
               sessionsRepository: widget.sessionsRepository,
             ),
+            SettingsPage(
+              onOnboardingReplay: () {
+                if (mounted) {
+                  setState(() {
+                    _currentIndex = 0;
+                  });
+                }
+              },
+            ),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -54,16 +66,21 @@ class _AppShellState extends State<AppShell> {
               _currentIndex = index;
             });
           },
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: 'Dashboard',
+              icon: const Icon(Icons.dashboard_outlined),
+              selectedIcon: const Icon(Icons.dashboard_rounded),
+              label: l10n.navDashboard,
             ),
             NavigationDestination(
-              icon: Icon(Icons.history_outlined),
-              selectedIcon: Icon(Icons.history_rounded),
-              label: 'History',
+              icon: const Icon(Icons.history_outlined),
+              selectedIcon: const Icon(Icons.history_rounded),
+              label: l10n.navHistory,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings_rounded),
+              label: l10n.navSettings,
             ),
           ],
         ),

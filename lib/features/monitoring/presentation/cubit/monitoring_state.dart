@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/services/wifi_traffic_service.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../domain/entities/active_session_state.dart';
 import '../../domain/entities/traffic_snapshot.dart';
 
@@ -28,6 +29,7 @@ class MonitoringState extends Equatable {
   final Duration elapsed;
 
   final String? errorMessage;
+  final AppErrorCode? errorCode;
 
   final String? pendingAddNetworkSsid;
   final bool pendingChooseNetwork;
@@ -44,6 +46,7 @@ class MonitoringState extends Equatable {
     this.wifiState = const WifiStateSnapshot(connected: false),
     this.elapsed = Duration.zero,
     this.errorMessage,
+    this.errorCode,
     this.pendingAddNetworkSsid,
     this.pendingChooseNetwork = false,
     this.notificationPeriodId,
@@ -74,6 +77,7 @@ class MonitoringState extends Equatable {
     WifiStateSnapshot? wifiState,
     Duration? elapsed,
     String? errorMessage,
+    AppErrorCode? errorCode,
     String? pendingAddNetworkSsid,
     bool? pendingChooseNetwork,
     String? notificationPeriodId,
@@ -96,6 +100,7 @@ class MonitoringState extends Equatable {
       wifiState: wifiState ?? this.wifiState,
       elapsed: elapsed ?? this.elapsed,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorCode: clearError ? null : errorCode ?? this.errorCode,
       pendingAddNetworkSsid: clearPendingAddNetworkSsid
           ? null
           : pendingAddNetworkSsid ?? this.pendingAddNetworkSsid,
@@ -120,6 +125,7 @@ class MonitoringState extends Equatable {
         wifiState,
         elapsed,
         errorMessage,
+        errorCode,
         pendingAddNetworkSsid,
         pendingChooseNetwork,
         notificationPeriodId,

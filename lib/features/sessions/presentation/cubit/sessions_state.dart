@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../data/repositories/sessions_repository.dart';
 
@@ -29,6 +30,7 @@ class SessionsState extends Equatable {
 
   final bool isLoading;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
 
   /// Unassigned sessions currently selected for a reassignment.
   final Set<int> selectedSessionIds;
@@ -45,6 +47,7 @@ class SessionsState extends Equatable {
     // replaces it with the first loaded list.
     this.isLoading = true,
     this.errorMessage,
+    this.errorCode,
     this.selectedSessionIds = const {},
     this.isUndoing = false,
   });
@@ -65,6 +68,7 @@ class SessionsState extends Equatable {
     DateFilterValue? dateFilter,
     bool? isLoading,
     String? errorMessage,
+    AppErrorCode? errorCode,
     bool clearErrorMessage = false,
     Set<int>? selectedSessionIds,
     bool? isUndoing,
@@ -81,6 +85,7 @@ class SessionsState extends Equatable {
       errorMessage: clearErrorMessage
           ? null
           : errorMessage ?? this.errorMessage,
+      errorCode: clearErrorMessage ? null : errorCode ?? this.errorCode,
       selectedSessionIds: selectedSessionIds ?? this.selectedSessionIds,
       isUndoing: isUndoing ?? this.isUndoing,
     );
@@ -94,6 +99,7 @@ class SessionsState extends Equatable {
     dateFilter,
     isLoading,
     errorMessage,
+    errorCode,
     selectedSessionIds,
     isUndoing,
   ];

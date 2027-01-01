@@ -1,3 +1,4 @@
+import '../../../../core/utils/app_error_code.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../datasources/alert_settings_local_datasource.dart';
 
@@ -21,6 +22,7 @@ class AlertSettingsRepository {
     if (settings.enabled && settings.dailyLimitBytes == null) {
       throw const AlertSettingsValidationException(
         'Cannot enable daily usage alerts without a positive daily limit.',
+        code: AppErrorCode.alertsEnableWithoutLimit,
       );
     }
     final normalizedThresholds =

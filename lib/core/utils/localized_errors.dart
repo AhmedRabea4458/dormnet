@@ -1,0 +1,117 @@
+import '../../l10n/generated/app_localizations.dart';
+import 'app_error_code.dart';
+
+/// Maps stable error codes to localized UI text.
+String localizeAppError(
+  AppLocalizations l10n,
+  AppErrorCode? code, {
+  String? detail,
+  String? fallbackMessage,
+}) {
+  switch (code) {
+    case AppErrorCode.networkNameEmpty:
+      return l10n.errorNetworkNameEmpty;
+    case AppErrorCode.networkDuplicate:
+      return l10n.errorNetworkDuplicate(detail ?? '');
+    case AppErrorCode.networkSaveFailed:
+      return l10n.addNetworkSaveFailed;
+    case AppErrorCode.sessionEndBeforeStart:
+      return l10n.errorSessionEndBeforeStart;
+    case AppErrorCode.sessionNegativeDuration:
+      return l10n.errorSessionNegativeDuration;
+    case AppErrorCode.sessionNegativeDownload:
+      return l10n.errorSessionNegativeDownload;
+    case AppErrorCode.sessionNegativeUpload:
+      return l10n.errorSessionNegativeUpload;
+    case AppErrorCode.sessionNegativeTotal:
+      return l10n.errorSessionNegativeTotal;
+    case AppErrorCode.sessionRetrieveFailed:
+      return l10n.errorSessionRetrieveFailed;
+    case AppErrorCode.sessionManualNegativeBytes:
+      return l10n.errorManualNegativeBytes;
+    case AppErrorCode.sessionManualBothZero:
+      return l10n.errorManualBothZero;
+    case AppErrorCode.sessionManualTimesBothOrNeither:
+      return l10n.errorManualTimesBothOrNeither;
+    case AppErrorCode.sessionManualEndAfterStart:
+      return l10n.errorManualEndAfterStart;
+    case AppErrorCode.sessionManualNotFound:
+      return l10n.errorManualNotFound;
+    case AppErrorCode.sessionManualOnlyEdit:
+      return l10n.errorManualOnlyEdit;
+    case AppErrorCode.sessionManualOnlyDelete:
+      return l10n.errorManualOnlyDelete;
+    case AppErrorCode.sessionManualCreateRetrieveFailed:
+      return l10n.errorManualCreateRetrieveFailed;
+    case AppErrorCode.sessionManualUpdateFailed:
+      return l10n.errorManualUpdateFailed;
+    case AppErrorCode.manualSaveFailed:
+      return l10n.manualEntryErrorSaveFailed;
+    case AppErrorCode.alertsNonFinite:
+      return l10n.errorAlertsLimitFinite;
+    case AppErrorCode.alertsNotPositive:
+      return l10n.errorAlertsLimitPositive;
+    case AppErrorCode.alertsExceedsMax:
+      return l10n.errorAlertsLimitMax;
+    case AppErrorCode.alertsBelowOneByte:
+      return l10n.errorAlertsLimitAtLeastOneByte;
+    case AppErrorCode.alertsLimitBytesNotPositive:
+      return l10n.errorAlertsLimitPositive;
+    case AppErrorCode.alertsThresholdsEmpty:
+      return l10n.alertsValidationSelectThreshold;
+    case AppErrorCode.alertsThresholdRange:
+      return l10n.errorAlertsThresholdRange;
+    case AppErrorCode.alertsDuplicateThreshold:
+      return l10n.errorAlertsThresholdDuplicate(detail ?? '');
+    case AppErrorCode.alertsEnableWithoutLimit:
+      return l10n.errorAlertsEnableWithoutLimit;
+    case AppErrorCode.alertsLoadFailed:
+      return l10n.alertsLoadFailed;
+    case AppErrorCode.alertsSaveFailed:
+      return l10n.alertsSaveFailed;
+    case AppErrorCode.reassignSelectAtLeastOne:
+      return l10n.errorReassignSelectAtLeastOne;
+    case AppErrorCode.reassignNetworkMissing:
+      return l10n.errorReassignNetworkMissing;
+    case AppErrorCode.reassignSessionsMissing:
+      return l10n.errorReassignSessionsMissing;
+    case AppErrorCode.reassignOnlyUnassigned:
+      return l10n.errorReassignOnlyUnassigned;
+    case AppErrorCode.reassignOperationMissing:
+      return l10n.errorReassignOpMissing;
+    case AppErrorCode.reassignAlreadyUndone:
+      return l10n.errorReassignAlreadyUndone;
+    case AppErrorCode.reassignmentUndoFailed:
+      return l10n.undoFailed;
+    case AppErrorCode.reassignFailed:
+      return l10n.reassignFailed;
+    case AppErrorCode.sessionsLoadFailed:
+      return l10n.errorSessionsLoadFailed;
+    case AppErrorCode.usageOverviewLoadFailed:
+      return l10n.usageOverviewLoadFailed;
+    case AppErrorCode.usageAnalysisDateInvalid:
+      return l10n.usageAnalysisDateError;
+    case AppErrorCode.usageAnalysisLoadFailed:
+      return l10n.usageAnalysisLoadFailed;
+    case AppErrorCode.alertsValidationInvalidNumber:
+      return l10n.alertsValidationInvalidNumber;
+    case AppErrorCode.alertsValidationLimitRequired:
+      return l10n.alertsValidationLimitRequired;
+    case AppErrorCode.alertsValidationSelectThreshold:
+      return l10n.alertsValidationSelectThreshold;
+    case AppErrorCode.monitoringStartFailed:
+      return l10n.errorMonitoringStartFailed;
+    case AppErrorCode.monitoringNoActiveSession:
+      return l10n.errorMonitoringNoActiveSession;
+    case AppErrorCode.monitoringStopFailed:
+      return l10n.errorMonitoringStopFailed;
+    case AppErrorCode.monitoringPlatformError:
+      return l10n.errorMonitoringPlatform;
+    case AppErrorCode.monitoringUnexpectedError:
+      return l10n.errorMonitoringUnexpected;
+    case AppErrorCode.deleteEntryFailed:
+      return l10n.deleteEntryFailed;
+    case null:
+      return fallbackMessage ?? '';
+  }
+}

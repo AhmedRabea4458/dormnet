@@ -14,6 +14,7 @@ import 'package:dormnet_mini/features/monitoring/presentation/widgets/current_se
 import 'package:dormnet_mini/features/sessions/data/datasources/sessions_local_datasource.dart';
 import 'package:dormnet_mini/features/sessions/data/datasources/sessions_native_datasource.dart';
 import 'package:dormnet_mini/features/sessions/data/repositories/sessions_repository.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 import 'support/fake_monitoring_service.dart';
 
@@ -162,7 +163,11 @@ void main() {
   });
 
   group('CurrentSessionCard availability display', () {
-    Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
+    Widget wrap(Widget child) => MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        );
 
     testWidgets('idle state shows dashes', (tester) async {
       await tester.pumpWidget(wrap(

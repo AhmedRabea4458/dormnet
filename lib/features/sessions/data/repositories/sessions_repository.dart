@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../domain/entities/session_with_network.dart';
 import '../datasources/sessions_local_datasource.dart';
 import '../datasources/sessions_native_datasource.dart';
@@ -9,7 +10,8 @@ export '../../domain/entities/session_with_network.dart';
 
 class SessionValidationException implements Exception {
   final String message;
-  const SessionValidationException(this.message);
+  final AppErrorCode? code;
+  const SessionValidationException(this.message, {this.code});
 
   @override
   String toString() => message;
@@ -17,7 +19,8 @@ class SessionValidationException implements Exception {
 
 class SessionRepositoryException implements Exception {
   final String message;
-  const SessionRepositoryException(this.message);
+  final AppErrorCode? code;
+  const SessionRepositoryException(this.message, {this.code});
 
   @override
   String toString() => message;
@@ -48,21 +51,25 @@ class SessionsRepository {
     if (endTime.isBefore(startTime)) {
       throw const SessionValidationException(
         'Session endTime cannot be before startTime.',
+        code: AppErrorCode.sessionEndBeforeStart,
       );
     }
     if (durationSeconds < 0) {
       throw const SessionValidationException(
         'Session durationSeconds cannot be negative.',
+        code: AppErrorCode.sessionNegativeDuration,
       );
     }
     if (downloadBytes < 0) {
       throw const SessionValidationException(
         'Session downloadBytes cannot be negative.',
+        code: AppErrorCode.sessionNegativeDownload,
       );
     }
     if (uploadBytes < 0) {
       throw const SessionValidationException(
         'Session uploadBytes cannot be negative.',
+        code: AppErrorCode.sessionNegativeUpload,
       );
     }
 
@@ -70,6 +77,7 @@ class SessionsRepository {
     if (calculatedTotal < 0) {
       throw const SessionValidationException(
         'Session totalBytes cannot be negative.',
+        code: AppErrorCode.sessionNegativeTotal,
       );
     }
 
@@ -89,6 +97,7 @@ class SessionsRepository {
       if (created == null) {
         throw const SessionRepositoryException(
           'Failed to retrieve saved session.',
+          code: AppErrorCode.sessionRetrieveFailed,
         );
       }
       return created;
@@ -291,18 +300,30 @@ class SessionsRepository {
     String? notes,
   }) async {
     if (downloadBytes < 0 || uploadBytes < 0) {
-      throw const SessionValidationException('Download and upload bytes cannot be negative.');
+      throw const SessionValidationException(
+        'Download and upload bytes cannot be negative.',
+        code: AppErrorCode.sessionManualNegativeBytes,
+      );
     }
     if (downloadBytes == 0 && uploadBytes == 0) {
-      throw const SessionValidationException('At least one of download or upload must be greater than zero.');
+      throw const SessionValidationException(
+        'At least one of download or upload must be greater than zero.',
+        code: AppErrorCode.sessionManualBothZero,
+      );
     }
 
     final bool hasTimes = startTime != null || endTime != null;
     if (hasTimes && (startTime == null || endTime == null)) {
-      throw const SessionValidationException('Start time and end time must both be provided or both omitted.');
+      throw const SessionValidationException(
+        'Start time and end time must both be provided or both omitted.',
+        code: AppErrorCode.sessionManualTimesBothOrNeither,
+      );
     }
     if (hasTimes && !endTime!.isAfter(startTime!)) {
-      throw const SessionValidationException('End time must be after start time.');
+      throw const SessionValidationException(
+        'End time must be after start time.',
+        code: AppErrorCode.sessionManualEndAfterStart,
+      );
     }
 
     // Date-only records use a consistent anchor: noon of the given local date, 0 duration
@@ -333,7 +354,10 @@ class SessionsRepository {
     final id = await _localDataSource.insertSession(companion);
     final session = await _localDataSource.getSessionById(id);
     if (session == null) {
-      throw const SessionRepositoryException('Failed to retrieve newly created manual session.');
+      throw const SessionRepositoryException(
+        'Failed to retrieve newly created manual session.',
+        code: AppErrorCode.sessionManualCreateRetrieveFailed,
+      );
     }
     return session;
   }
@@ -352,25 +376,43 @@ class SessionsRepository {
   }) async {
     final existing = await _localDataSource.getSessionById(id);
     if (existing == null) {
-      throw const SessionRepositoryException('Session not found.');
+      throw const SessionRepositoryException(
+        'Session not found.',
+        code: AppErrorCode.sessionManualNotFound,
+      );
     }
     if (existing.recordType != 'manual') {
-      throw const SessionValidationException('Only manual records can be edited.');
+      throw const SessionValidationException(
+        'Only manual records can be edited.',
+        code: AppErrorCode.sessionManualOnlyEdit,
+      );
     }
 
     if (downloadBytes < 0 || uploadBytes < 0) {
-      throw const SessionValidationException('Download and upload bytes cannot be negative.');
+      throw const SessionValidationException(
+        'Download and upload bytes cannot be negative.',
+        code: AppErrorCode.sessionManualNegativeBytes,
+      );
     }
     if (downloadBytes == 0 && uploadBytes == 0) {
-      throw const SessionValidationException('At least one of download or upload must be greater than zero.');
+      throw const SessionValidationException(
+        'At least one of download or upload must be greater than zero.',
+        code: AppErrorCode.sessionManualBothZero,
+      );
     }
 
     final bool hasTimes = startTime != null || endTime != null;
     if (hasTimes && (startTime == null || endTime == null)) {
-      throw const SessionValidationException('Start time and end time must both be provided or both omitted.');
+      throw const SessionValidationException(
+        'Start time and end time must both be provided or both omitted.',
+        code: AppErrorCode.sessionManualTimesBothOrNeither,
+      );
     }
     if (hasTimes && !endTime!.isAfter(startTime!)) {
-      throw const SessionValidationException('End time must be after start time.');
+      throw const SessionValidationException(
+        'End time must be after start time.',
+        code: AppErrorCode.sessionManualEndAfterStart,
+      );
     }
 
     final effectiveStart = hasTimes ? startTime! : DateTime(date.year, date.month, date.day, 12, 0);
@@ -402,7 +444,10 @@ class SessionsRepository {
 
     final updated = await _localDataSource.updateSession(companion);
     if (!updated) {
-      throw const SessionRepositoryException('Failed to update manual session.');
+      throw const SessionRepositoryException(
+        'Failed to update manual session.',
+        code: AppErrorCode.sessionManualUpdateFailed,
+      );
     }
     return (await _localDataSource.getSessionById(id))!;
   }
@@ -413,7 +458,10 @@ class SessionsRepository {
     final existing = await _localDataSource.getSessionById(id);
     if (existing == null) return;
     if (existing.recordType != 'manual') {
-      throw const SessionValidationException('Only manual records can be deleted.');
+      throw const SessionValidationException(
+        'Only manual records can be deleted.',
+        code: AppErrorCode.sessionManualOnlyDelete,
+      );
     }
     await _localDataSource.deleteSession(id);
   }

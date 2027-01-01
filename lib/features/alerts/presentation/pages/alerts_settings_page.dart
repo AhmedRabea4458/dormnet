@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../app/service_locator.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
 import '../cubit/daily_alerts_cubit.dart';
@@ -33,7 +36,9 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
   bool _enabled = false;
   Set<int> _selectedThresholds = {50, 80, 100};
   bool _initializedForm = false;
-  String? _localValidationError;
+  AppErrorCode? _localValidationCode;
+  String? _localValidationDetail;
+  String? _localValidationFallback;
 
   @override
   void initState() {
@@ -69,6 +74,12 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     _initializedForm = true;
   }
 
+  void _clearLocalValidation() {
+    _localValidationCode = null;
+    _localValidationDetail = null;
+    _localValidationFallback = null;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -81,9 +92,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
   }
 
   Future<void> _onSave() async {
-    setState(() {
-      _localValidationError = null;
-    });
+    setState(_clearLocalValidation);
     _cubit.clearMessages();
 
     final rawText = _limitController.text.trim();
@@ -93,7 +102,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
       final parsedGb = double.tryParse(rawText);
       if (parsedGb == null) {
         setState(() {
-          _localValidationError = 'Enter a valid numeric limit in GB.';
+          _localValidationCode = AppErrorCode.alertsValidationInvalidNumber;
         });
         return;
       }
@@ -101,7 +110,9 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
         limitBytes = DailyUsageAlertSettings.gbToBytes(parsedGb);
       } on AlertSettingsValidationException catch (e) {
         setState(() {
-          _localValidationError = e.message;
+          _localValidationCode = e.code;
+          _localValidationDetail = e.detail;
+          _localValidationFallback = e.message;
         });
         return;
       }
@@ -109,14 +120,14 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
 
     if (_enabled && limitBytes == null) {
       setState(() {
-        _localValidationError = 'Enter a positive daily limit in GB to enable alerts.';
+        _localValidationCode = AppErrorCode.alertsValidationLimitRequired;
       });
       return;
     }
 
     if (_selectedThresholds.isEmpty) {
       setState(() {
-        _localValidationError = 'Select at least one alert threshold.';
+        _localValidationCode = AppErrorCode.alertsValidationSelectThreshold;
       });
       return;
     }
@@ -129,8 +140,9 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     );
 
     if (ok && mounted) {
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily usage alert settings saved.')),
+        SnackBar(content: Text(l10n.alertsSaved)),
       );
     }
   }
@@ -139,24 +151,42 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
   Widget build(BuildContext context) {
     final state = _cubit.state;
     final colorScheme = Theme.of(context).colorScheme;
-    final errorText = _localValidationError ?? state.errorMessage;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
+
+    String? errorText;
+    if (_localValidationCode != null || _localValidationFallback != null) {
+      errorText = localizeAppError(
+        l10n,
+        _localValidationCode,
+        detail: _localValidationDetail,
+        fallbackMessage: _localValidationFallback,
+      );
+    } else if (state.errorCode != null || state.errorMessage != null) {
+      errorText = localizeAppError(
+        l10n,
+        state.errorCode,
+        detail: state.errorDetail,
+        fallbackMessage: state.errorMessage,
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Daily Usage Alerts'),
+        title: Text(l10n.alertsTitle),
         centerTitle: true,
       ),
       body: SafeArea(
         child: state.isLoading && state.usageStatus == null
             ? const Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsetsDirectional.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildSummaryCard(context, state),
+                    _buildSummaryCard(context, state, l10n),
                     const SizedBox(height: 16),
-                    _buildPermissionCard(context, state),
+                    _buildPermissionCard(context, state, l10n),
                     const SizedBox(height: 16),
                     Card(
                       elevation: 1,
@@ -164,26 +194,26 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsetsDirectional.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text(
-                                'Enable Daily Alerts',
-                                style: TextStyle(fontWeight: FontWeight.w600),
+                              title: Text(
+                                l10n.alertsEnableTitle,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                              subtitle: const Text(
-                                'One global limit across all networks (Africa/Cairo day)',
-                              ),
+                              subtitle: Text(l10n.alertsEnableSubtitle),
                               value: _enabled,
                               onChanged: state.isSaving
                                   ? null
                                   : (value) {
                                       setState(() {
                                         _enabled = value;
-                                        _localValidationError = null;
+                                        _clearLocalValidation();
                                       });
                                     },
                             ),
@@ -195,17 +225,17 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                                   const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
-                              decoration: const InputDecoration(
-                                labelText: 'Daily limit (GB)',
-                                hintText: 'e.g. 2 or 1.5',
-                                suffixText: 'GB',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                labelText: l10n.alertsLimitLabel,
+                                hintText: l10n.alertsLimitHint,
+                                suffixText: l10n.unitGb,
+                                border: const OutlineInputBorder(),
                               ),
                             ),
                             const SizedBox(height: 16),
-                            const Text(
-                              'Alert thresholds',
-                              style: TextStyle(
+                            Text(
+                              l10n.alertsThresholdsTitle,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -218,8 +248,14 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                                   .map((threshold) {
                                 final selected =
                                     _selectedThresholds.contains(threshold);
+                                final thresholdLabel = l10n.percentLabel(
+                                  AppFormatters.formatInt(
+                                    threshold,
+                                    locale: locale,
+                                  ),
+                                );
                                 return FilterChip(
-                                  label: Text('$threshold%'),
+                                  label: Text(thresholdLabel),
                                   selected: selected,
                                   onSelected: state.isSaving
                                       ? null
@@ -231,7 +267,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                                               _selectedThresholds
                                                   .remove(threshold);
                                             }
-                                            _localValidationError = null;
+                                            _clearLocalValidation();
                                           });
                                         },
                                 );
@@ -239,16 +275,16 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Counts Measured + Recovered usage only. Manual entries are excluded.',
+                              l10n.alertsCountsNote,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            if (errorText != null) ...[
+                            if (errorText != null && errorText.isNotEmpty) ...[
                               const SizedBox(height: 12),
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                padding: const EdgeInsetsDirectional.all(10),
                                 decoration: BoxDecoration(
                                   color: colorScheme.errorContainer
                                       .withValues(alpha: 0.6),
@@ -269,7 +305,9 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                               child: FilledButton(
                                 onPressed: state.isSaving ? null : _onSave,
                                 child: Text(
-                                  state.isSaving ? 'Saving...' : 'Save Settings',
+                                  state.isSaving
+                                      ? l10n.alertsSaving
+                                      : l10n.alertsSaveSettings,
                                 ),
                               ),
                             ),
@@ -284,8 +322,13 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, DailyAlertsState state) {
+  Widget _buildSummaryCard(
+    BuildContext context,
+    DailyAlertsState state,
+    AppLocalizations l10n,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final locale = l10n.localeName;
     final status = state.usageStatus;
 
     String headline;
@@ -294,27 +337,39 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     Color accent = colorScheme.primary;
 
     if (status == null || status.isUnavailable) {
-      headline = 'Usage unavailable';
-      detail = status?.errorMessage ??
-          'Unable to read confirmed usage right now.';
+      headline = l10n.alertsUsageUnavailable;
+      detail = l10n.alertsUnableReadUsage;
       accent = Colors.amber.shade800;
     } else if (!status.hasLimit) {
-      headline = AppFormatters.formatBytes(status.usedBytes ?? 0);
-      detail = 'No daily limit configured yet.';
+      headline = AppFormatters.formatBytes(
+        status.usedBytes ?? 0,
+        locale: locale,
+      );
+      detail = l10n.alertsNoLimitConfigured;
       accent = colorScheme.onSurfaceVariant;
     } else {
-      final used = AppFormatters.formatBytes(status.usedBytes ?? 0);
-      final limit = AppFormatters.formatBytes(status.limitBytes!);
-      final remaining = AppFormatters.formatBytes(status.remainingBytes ?? 0);
+      final used = AppFormatters.formatBytes(
+        status.usedBytes ?? 0,
+        locale: locale,
+      );
+      final limit = AppFormatters.formatBytes(
+        status.limitBytes!,
+        locale: locale,
+      );
+      final remaining = AppFormatters.formatBytes(
+        status.remainingBytes ?? 0,
+        locale: locale,
+      );
       final pct = status.usagePercentage ?? 0.0;
+      final pctStr = AppFormatters.formatPercentNumber(pct, locale: locale);
       progress = (pct / 100.0).clamp(0.0, 1.0);
 
       headline = '$used / $limit';
       if (status.limitReached) {
-        detail = 'Limit reached (${pct.toStringAsFixed(0)}%) • $remaining remaining';
+        detail = l10n.alertsLimitReachedSummary(pctStr, remaining);
         accent = colorScheme.error;
       } else {
-        detail = '${pct.toStringAsFixed(0)}% used • $remaining remaining';
+        detail = l10n.alertsUsedSummary(pctStr, remaining);
         accent = pct >= 80.0 ? Colors.amber.shade800 : colorScheme.primary;
       }
     }
@@ -323,12 +378,12 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsetsDirectional.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Today's Usage Summary",
+              l10n.alertsSummaryTitle,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -369,8 +424,16 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 (status.recoveredBytes ?? 0) > 0) ...[
               const SizedBox(height: 10),
               Text(
-                'Includes ${AppFormatters.formatBytes(status.measuredBytes ?? 0)} measured '
-                'and ${AppFormatters.formatBytes(status.recoveredBytes ?? 0)} recovered.',
+                l10n.alertsIncludesRecovered(
+                  AppFormatters.formatBytes(
+                    status.measuredBytes ?? 0,
+                    locale: locale,
+                  ),
+                  AppFormatters.formatBytes(
+                    status.recoveredBytes ?? 0,
+                    locale: locale,
+                  ),
+                ),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: colorScheme.onSurfaceVariant,
@@ -383,7 +446,11 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     );
   }
 
-  Widget _buildPermissionCard(BuildContext context, DailyAlertsState state) {
+  Widget _buildPermissionCard(
+    BuildContext context,
+    DailyAlertsState state,
+    AppLocalizations l10n,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
     final perm = state.permissionStatus;
 
@@ -392,23 +459,22 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
         elevation: 0,
         color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        child: const ListTile(
-          leading: Icon(Icons.notifications_active_outlined, color: Colors.green),
-          title: Text('Notifications enabled'),
-          subtitle: Text('Daily usage alerts can be delivered on this device.'),
+        child: ListTile(
+          leading: const Icon(
+            Icons.notifications_active_outlined,
+            color: Colors.green,
+          ),
+          title: Text(l10n.alertsNotificationsEnabledTitle),
+          subtitle: Text(l10n.alertsNotificationsEnabledSubtitle),
         ),
       );
     }
 
     final message = switch (perm.reason) {
-      'permission_denied' =>
-        'Notification permission is denied. Enable it in Android settings to receive alerts.',
-      'notifications_disabled' =>
-        'App notifications are turned off in Android system settings.',
-      'channel_disabled' =>
-        'The Daily Usage Alerts channel is disabled in Android system settings.',
-      _ =>
-        'Notification permission status could not be verified on this platform.',
+      'permission_denied' => l10n.alertsPermissionDenied,
+      'notifications_disabled' => l10n.alertsAppNotificationsOff,
+      'channel_disabled' => l10n.alertsChannelDisabled,
+      _ => l10n.alertsPermissionUnknown,
     };
 
     return Card(
@@ -419,7 +485,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
         side: BorderSide(color: Colors.amber.withValues(alpha: 0.35)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsetsDirectional.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -430,7 +496,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Notifications disabled',
+                    l10n.alertsNotificationsDisabled,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.amber.shade900,
@@ -448,7 +514,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
             TextButton.icon(
               onPressed: () => _cubit.openNotificationSettings(),
               icon: const Icon(Icons.settings_outlined, size: 18),
-              label: const Text('Open Notification Settings'),
+              label: Text(l10n.alertsOpenSettings),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../data/repositories/analytics_repository_impl.dart';
 import '../../domain/repositories/analytics_repository.dart';
@@ -47,6 +48,7 @@ class UsageOverviewCubit extends Cubit<UsageOverviewState> {
       emit(state.copyWith(
         isLoading: false,
         errorMessage: 'Unable to load usage data. Please try again.',
+        errorCode: AppErrorCode.usageOverviewLoadFailed,
       ));
     }
   }

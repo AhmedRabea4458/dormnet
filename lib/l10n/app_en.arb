@@ -1,0 +1,592 @@
+{
+  "@@locale": "en",
+  "appTitle": "NetScope",
+  "navDashboard": "Dashboard",
+  "navHistory": "History",
+  "navSettings": "Settings",
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonClose": "Close",
+  "commonDelete": "Delete",
+  "commonEdit": "Edit",
+  "commonRetry": "Retry",
+  "commonDismiss": "Dismiss",
+  "commonClear": "Clear",
+  "unassigned": "Unassigned",
+  "unassignedManual": "Unassigned (Manual)",
+  "unassignedRecovered": "Unassigned (Recovered)",
+  "unknownNetwork": "Unknown Network",
+  "unknown": "Unknown",
+  "unknownDuration": "Unknown duration",
+  "notRecorded": "Not recorded",
+  "percentLabel": "{percent}%",
+  "@percentLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+
+  "onboardingTitle": "Before you start",
+  "onboardingPoint1": "NetScope measures your whole Wi-Fi interface — not per saved network or SSID.",
+  "onboardingPoint2": "Labels only organize your history. Choosing a label does not connect your device to Wi-Fi.",
+  "onboardingPoint3": "Manual entries are separate from measured usage and are not counted in daily limit alerts.",
+  "onboardingSkip": "Skip",
+  "onboardingFinish": "Finish",
+
+  "settingsTitle": "Settings",
+  "settingsLanguageSection": "Language",
+  "settingsLanguageSystem": "System default",
+  "settingsLanguageSystemSubtitle": "Follow your device language",
+  "settingsLanguageEnglish": "English",
+  "settingsLanguageArabic": "العربية",
+  "settingsHelpEntry": "How NetScope Works",
+  "settingsHelpSubtitle": "How measurement, labels, record types, and alerts work",
+  "settingsOnboardingReplay": "Show onboarding again",
+  "settingsOnboardingReplaySubtitle": "Review the measurement and label basics on the Dashboard",
+
+  "helpTitle": "How NetScope Works",
+  "helpIntro": "NetScope is a local traffic monitor for your Android device. Here is how its numbers and labels fit together.",
+  "helpMeasurementTitle": "How usage is measured",
+  "helpMeasurementBody": "NetScope measures the traffic of the entire Wi-Fi interface on your device. It records total download and upload traffic, not bytes per saved network or per SSID. Saving or choosing a network label never connects your device to Wi-Fi.",
+  "helpLabelsTitle": "What network labels do",
+  "helpLabelsBody": "Saved network names only organize and classify your session history. Selecting a label on the Dashboard tells NetScope how to name the next session; it does not connect to Wi-Fi, switch networks, or isolate traffic.",
+  "helpRecordTypesTitle": "Measured, Recovered, and Manual records",
+  "helpRecordTypesBody": "Measured records show usage recorded while monitoring was active. Recovered records show usage recovered after an unexpected interruption, subject to available evidence and system limitations, and stay Unassigned when the network cannot be verified. Manual entries are historical usage added manually by you and are never treated as measured sessions.",
+  "helpUnassignedTitle": "Unassigned sessions",
+  "helpUnassignedBody": "Unassigned sessions are real records that do not yet have a network label. You can select Unassigned sessions in History and reassign them to a saved network later; only the label changes, while the measured bytes and timestamps stay the same.",
+  "helpAlertsTitle": "Daily usage alerts",
+  "helpAlertsBody": "A daily limit counts Measured + Recovered usage for the current Africa/Cairo reporting day. Manual entries are excluded from daily limit alerts. Alerts are evaluated at 50%, 80%, and 100% of your limit (or the thresholds you choose), and each threshold notifies at most once per reporting day.",
+  "helpAlertsBackgroundTitle": "Alert evaluation and background limits",
+  "helpAlertsBackgroundBody": "Daily usage alerts are evaluated while NetScope is running and when monitoring updates. Android may delay or stop background work, so alerts are not guaranteed to arrive at the exact moment a limit is crossed or while the app is fully closed.",
+  "helpMonitoringTitle": "Starting and stopping monitoring",
+  "helpMonitoringBody": "Monitoring starts on the Dashboard when Wi-Fi is connected. It continues in the background after you leave the app and can be stopped from the Dashboard or the ongoing notification. Only one network can label the active session at a time; changing the network while monitoring splits the session so earlier traffic keeps its previous label.",
+  "helpManualTitle": "Adding historical usage",
+  "helpManualBody": "Use Add Usage in History to record usage from before monitoring started. Manual entries can include a date, optional start and end times, download and upload amounts, a network label, and notes. They are separate from measured records and never count toward daily limit alerts.",
+  "helpOverviewTitle": "Reading Usage Overview and Analysis",
+  "helpOverviewBody": "Usage Overview on the Dashboard summarizes completed records for the selected period and excludes the live session. Usage Analysis in History aggregates completed records by period and network, shows a source breakdown when Recovered or Manual data exists, and rotates active monitoring sessions at midnight (Africa/Cairo) so daily totals stay accurate. Only completed records appear in charts.",
+
+  "dashboardAlertsTooltip": "Daily Usage Alerts",
+  "dashboardNetworkSavedAssigned": "Network \"{name}\" saved and assigned.",
+  "@dashboardNetworkSavedAssigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardNetworkSaved": "Network \"{name}\" saved.",
+  "@dashboardNetworkSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardNetworkChanged": "Session network changed to {name}.",
+  "@dashboardNetworkChanged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardMeasureNote": "Traffic is measured for the entire Wi-Fi interface — not per SSID. Saved networks only organize and classify sessions; they do not isolate usage.",
+
+  "currentSessionTitle": "Current Session",
+  "statusIdle": "Idle",
+  "statusMonitoring": "Monitoring",
+  "statusConnectionLost": "Connection lost",
+  "statusError": "Error",
+  "wifiNotConnected": "Wi-Fi: Not connected",
+  "wifiConnected": "Wi-Fi: Connected",
+  "sessionNetworkNone": "Session network: —",
+  "sessionNetworkUnassigned": "Session network: Unassigned",
+  "sessionNetworkNamed": "Session network: {name}",
+  "@sessionNetworkNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionLostNotice": "Connection lost — measurement stopped",
+  "measurementUnavailable": "Traffic measurement unavailable on this device or Android version",
+  "ssidLine": "SSID: \"{ssid}\"",
+  "@ssidLine": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "unavailableValue": "Unavailable",
+  "totalTraffic": "Total Traffic",
+  "lastMeasured": "Last measured",
+  "metricDownload": "Download",
+  "metricUpload": "Upload",
+  "metricDuration": "Duration",
+  "startMonitoring": "Start Monitoring",
+  "starting": "Starting...",
+  "connectToWifiToStart": "Connect to Wi-Fi to start monitoring",
+  "stopMonitoring": "Stop Monitoring",
+  "stopping": "Stopping...",
+  "monitoringBackgroundNote": "Monitoring continues in the background — you can close the app.",
+
+  "monitoringCardTitle": "Monitoring",
+  "monitoringNotMonitoring": "Not monitoring",
+  "monitoringConnectionLostBadge": "Connection Lost",
+  "wifiConnectedWithSsid": "Wi-Fi: Connected — \"{ssid}\"",
+  "@wifiConnectedWithSsid": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "wifiConnectedNoSsid": "Wi-Fi: Connected — network name unavailable",
+  "start": "Start",
+  "monitoringBackgroundNoteMenu": "Monitoring continues in the background — you can close the app. Stop it from the notification or the menu.",
+
+  "alertCardTitle": "Daily Usage Alert",
+  "alertLoading": "Loading",
+  "alertLoadingSubtitle": "Loading daily usage...",
+  "alertUnavailableSubtitle": "Usage unavailable — cannot read confirmed data",
+  "alertNoLimit": "No limit",
+  "alertNoLimitSubtitle": "{used} used today • No limit set",
+  "@alertNoLimitSubtitle": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "alertSubtitleRemaining": "{used} / {limit} • {remaining} remaining",
+  "@alertSubtitleRemaining": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "alertSubtitleLimitReached": "{used} / {limit} • Limit reached",
+  "@alertSubtitleLimitReached": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "alertDisabled": "Disabled",
+  "alertApproaching": "Approaching",
+  "alertLimitReached": "Limit reached",
+
+  "alertsTitle": "Daily Usage Alerts",
+  "alertsValidationInvalidNumber": "Enter a valid numeric limit in GB.",
+  "alertsValidationLimitRequired": "Enter a positive daily limit in GB to enable alerts.",
+  "alertsValidationSelectThreshold": "Select at least one alert threshold.",
+  "alertsSaved": "Daily usage alert settings saved.",
+  "alertsEnableTitle": "Enable Daily Alerts",
+  "alertsEnableSubtitle": "One global limit across all networks (Africa/Cairo day)",
+  "alertsLimitLabel": "Daily limit (GB)",
+  "alertsLimitHint": "e.g. 2 or 1.5",
+  "alertsThresholdsTitle": "Alert thresholds",
+  "alertsCountsNote": "Counts Measured + Recovered usage only. Manual entries are excluded.",
+  "alertsSaving": "Saving...",
+  "alertsSaveSettings": "Save Settings",
+  "alertsSummaryTitle": "Today's Usage Summary",
+  "alertsUsageUnavailable": "Usage unavailable",
+  "alertsUnableReadUsage": "Unable to read confirmed usage right now.",
+  "alertsNoLimitConfigured": "No daily limit configured yet.",
+  "alertsLimitReachedSummary": "Limit reached ({percent}%) • {remaining} remaining",
+  "@alertsLimitReachedSummary": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsUsedSummary": "{percent}% used • {remaining} remaining",
+  "@alertsUsedSummary": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsIncludesRecovered": "Includes {measured} measured and {recovered} recovered.",
+  "@alertsIncludesRecovered": {
+    "placeholders": {
+      "measured": {
+        "type": "String"
+      },
+      "recovered": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsNotificationsEnabledTitle": "Notifications enabled",
+  "alertsNotificationsEnabledSubtitle": "Alerts are checked while NetScope runs or updates; background delivery is subject to Android limits.",
+  "alertsPermissionDenied": "Notification permission is denied. Enable it in Android settings to receive alerts.",
+  "alertsAppNotificationsOff": "App notifications are turned off in Android system settings.",
+  "alertsChannelDisabled": "The Daily Usage Alerts channel is disabled in Android system settings.",
+  "alertsPermissionUnknown": "Notification permission status could not be verified on this platform.",
+  "alertsNotificationsDisabled": "Notifications disabled",
+  "alertsOpenSettings": "Open Notification Settings",
+  "alertsLoadFailed": "Could not load alert settings. Please try again.",
+  "alertsSaveFailed": "Could not save alert settings. Please try again.",
+
+  "overviewTitle": "Usage Overview",
+  "overviewCompletedOnly": "Completed sessions only • excludes live session",
+  "overviewNoSessionsTitle": "No completed sessions in this period",
+  "overviewNoSessionsSubtitle": "Sessions appear here after monitoring stops or Wi-Fi rotates.",
+  "metricTotal": "Total",
+  "overviewAllSessionsNetworks": "All sessions · all networks",
+  "usageOverviewLoadFailed": "Unable to load usage data. Please try again.",
+
+  "dateToday": "Today",
+  "dateYesterday": "Yesterday",
+  "dateThisWeek": "This Week",
+  "dateLast7Days": "Last 7 Days",
+  "dateLast30Days": "Last 30 Days",
+  "dateThisMonth": "This Month",
+  "dateAllTime": "All Time",
+  "dateCustomRange": "Custom Range",
+
+  "filterNetworkLabel": "Network:",
+  "filterPeriodLabel": "Period:",
+  "filterAllNetworks": "All Networks",
+  "deletedNetwork": "Deleted network",
+  "analysisNoMatchFilters": "No usage matches these filters",
+  "analysisNoUsageYet": "No usage recorded yet",
+  "analysisNoMatchDetail": "No completed sessions match \"{network}\" in {period}.",
+  "@analysisNoMatchDetail": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisEmptyDetail": "Completed sessions will appear here as daily traffic analysis.",
+  "resetFilters": "Reset Filters",
+  "analysisTitle": "Usage Analysis",
+  "totalUsage": "Total Usage",
+  "completedSessions": "Completed Sessions",
+  "breakdownBySource": "Breakdown by source",
+  "measured": "Measured",
+  "recovered": "Recovered",
+  "manual": "Manual",
+  "analysisFootnote": "Includes completed sessions only. Sessions are automatically rotated at midnight (Africa/Cairo) to keep daily totals accurate.",
+  "usageAnalysisDateError": "The start date must be before the end date.",
+  "usageAnalysisLoadFailed": "Could not load usage analysis.",
+  "noUsageDataPeriod": "No usage data for this period",
+
+  "manualEntryEditTitle": "Edit Manual Entry",
+  "manualEntryAddTitle": "Add Manual Usage",
+  "manualEntrySubtitle": "Record historical usage from before monitoring started.",
+  "fieldDate": "Date",
+  "fieldTimeRangeOptional": "Time Range (optional)",
+  "timeStart": "Start",
+  "timeEnd": "End",
+  "manualEntryProvideBothTimesHelp": "Provide both times or leave both empty.",
+  "fieldDownload": "Download",
+  "fieldUpload": "Upload",
+  "fieldNetwork": "Network",
+  "fieldNotesOptional": "Notes (optional)",
+  "manualEntryNotesHint": "e.g. \"Morning usage before install\"",
+  "manualEntrySaveChanges": "Save Changes",
+  "manualEntrySaveEntry": "Save Entry",
+  "manualEntryErrorBothTimes": "Provide both start and end times, or leave both empty.",
+  "manualEntryErrorEndAfterStart": "End time must be after start time.",
+  "manualEntryErrorAtLeastOne": "At least one of download or upload must be non-zero.",
+  "manualEntryErrorInvalidNumber": "Enter a valid non-negative number",
+  "manualEntryErrorSaveFailed": "Could not save entry. Please try again.",
+  "datePickerUsageDateHelp": "Select usage date",
+  "timePickerStartHelp": "Start time",
+  "timePickerEndHelp": "End time",
+  "manualEntrySaved": "Manual entry saved.",
+
+  "sessionNumber": "Session #{id}",
+  "@sessionNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "recoveredNotice": "Recovered across an unexpected monitoring interruption. Kept Unassigned because the exact network during the gap cannot be verified.",
+  "bytesValue": "{bytes} bytes",
+  "@bytesValue": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "started": "Started",
+  "ended": "Ended",
+  "timeRange": "Time range",
+  "deleteEntryTitle": "Delete Entry",
+  "deleteEntryBody": "This will permanently delete this manual usage entry. This cannot be undone.",
+  "entryDeleted": "Entry deleted.",
+  "deleteEntryFailed": "Could not delete entry. Please try again.",
+
+  "downPrefix": "Down: {value}",
+  "@downPrefix": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "upPrefix": "Up: {value}",
+  "@upPrefix": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+
+  "reassignTitle": "{count, plural, =1{Reassign 1 session} other{Reassign {count} sessions}}",
+  "@reassignTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reassignSubtitle": "Only the network label changes. Download, upload, total usage and timestamps stay exactly as measured.",
+  "reassignCreateNetwork": "Create a network",
+  "reassignNewNetwork": "New network…",
+  "reassignNetworkNameLabel": "Network name",
+  "reassignNetworkNameHint": "e.g. Hostel WiFi",
+  "reassignApplying": "Applying…",
+  "reassignConfirm": "Confirm reassignment",
+  "reassignErrorNameRequired": "Enter a name for the new network.",
+  "reassignErrorSelectSaved": "Select a saved network.",
+  "reassignErrorDuplicate": "A network with this name already exists.",
+
+  "classificationChangesTitle": "Classification changes",
+  "classificationChangesSubtitle": "Local record of reassignments. It never leaves this device.",
+  "classificationChangesLoadError": "Could not load the change history.",
+  "classificationChangesEmpty": "No classification changes yet.",
+  "classificationChangesEntry": "{count, plural, =1{1 session} other{{count} sessions}} → {network}",
+  "@classificationChangesEntry": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "undone": "Undone",
+
+  "confirmNetworkTitle": "Change session network?",
+  "confirmNetworkCurrent": "Traffic measured so far stays recorded as “{currentLabel}”.",
+  "@confirmNetworkCurrent": {
+    "placeholders": {
+      "currentLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmNetworkNext": "New traffic is recorded as “{nextLabel}”. Monitoring keeps running.",
+  "@confirmNetworkNext": {
+    "placeholders": {
+      "nextLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmNetworkNote": "Only one network can be active at a time, so history gets a separate entry for each part.",
+  "change": "Change",
+
+  "addNetworkTitle": "Add Wi-Fi Network",
+  "addNetworkDescription": "Enter a name to identify this network profile (e.g. Dorm WiFi, Library).",
+  "addNetworkNameLabel": "Network Name",
+  "addNetworkNameHint": "e.g. Dorm WiFi",
+  "addNetworkSaveFailed": "Could not save the network. Please try again.",
+
+  "chooseNetworkTitle": "Choose Network",
+  "chooseNetworkSubtitle": "Assign the current Wi-Fi connection to a profile.",
+  "chooseNetworkEmptyTitle": "No saved networks yet.",
+  "chooseNetworkEmptySubtitle": "Add a network profile on the Dashboard to classify sessions.",
+  "keepUnassigned": "Keep Unassigned",
+
+  "nextSessionNetworkTitle": "Network for next session",
+  "addNetwork": "Add Network",
+  "noSavedNetworksUnassigned": "No saved networks. Sessions will start as Unassigned.",
+  "labelsNote": "Labels sessions for reporting. Does not connect device to Wi-Fi.",
+  "sessionNetworkTitle": "Session Network",
+  "noSavedNetworksYet": "No saved networks yet",
+  "saveNetworkToClassify": "Save a network name (e.g. Dorm WiFi) to classify sessions.",
+
+  "savedNetworkDetected": "Saved network detected",
+  "newNetworkDetected": "New network detected",
+  "savedNetworkDetectedBody": "“{ssid}” matches your saved profile “{name}”. Use it for this session? Traffic measured so far stays Unassigned.",
+  "@savedNetworkDetectedBody": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newNetworkDetectedBody": "“{ssid}” is not saved yet. Add it and use it for this session? Traffic measured so far stays Unassigned.",
+  "@newNetworkDetectedBody": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "useNamedNetwork": "Use “{name}”",
+  "@useNamedNetwork": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addAndUse": "Add & use",
+
+  "historyTitle": "Session History",
+  "tabSessions": "Sessions",
+  "tabUsageAnalysis": "Usage Analysis",
+  "reassignedSnackbar": "{count, plural, =1{Reassigned 1 session to {network}.} other{Reassigned {count} sessions to {network}.}}",
+  "@reassignedSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
+  "reassignmentUndone": "Reassignment undone.",
+  "undoFailed": "Could not undo the change. Please try again.",
+  "selectedUnassignedCount": "{count} unassigned selected",
+  "@selectedUnassignedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reassign": "Reassign",
+  "noSessionsMatch": "No sessions match your filters",
+  "noSessionsMatchHint": "Try choosing a different network or date range.",
+  "noSessionsRecorded": "No sessions recorded yet",
+  "noSessionsRecordedHint": "Start and stop a session on the Dashboard to see your traffic history here.",
+  "addUsage": "Add Usage",
+  "addManualUsageTooltip": "Add manual historical usage entry",
+
+  "alertTitleUsage": "Daily data usage alert ({threshold}%)",
+  "@alertTitleUsage": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "alertTitleLimitReached": "Daily data limit reached ({threshold}%)",
+  "@alertTitleLimitReached": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "alertBodyUsage": "Used {used} of {limit} today (Africa/Cairo). Manual entries excluded.",
+  "@alertBodyUsage": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+
+  "errorNetworkNameEmpty": "Network name cannot be empty.",
+  "errorNetworkDuplicate": "A network named \"{name}\" already exists.",
+  "@errorNetworkDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSessionEndBeforeStart": "Session end time cannot be before start time.",
+  "errorSessionNegativeDuration": "Session duration cannot be negative.",
+  "errorSessionNegativeDownload": "Session download size cannot be negative.",
+  "errorSessionNegativeUpload": "Session upload size cannot be negative.",
+  "errorSessionNegativeTotal": "Session total size cannot be negative.",
+  "errorSessionRetrieveFailed": "Failed to retrieve the saved session.",
+  "errorManualNegativeBytes": "Download and upload bytes cannot be negative.",
+  "errorManualBothZero": "At least one of download or upload must be greater than zero.",
+  "errorManualTimesBothOrNeither": "Start time and end time must both be provided or both omitted.",
+  "errorManualEndAfterStart": "End time must be after start time.",
+  "errorManualNotFound": "Session not found.",
+  "errorManualOnlyEdit": "Only manual records can be edited.",
+  "errorManualOnlyDelete": "Only manual records can be deleted.",
+  "errorManualCreateRetrieveFailed": "Failed to retrieve newly created manual session.",
+  "errorManualUpdateFailed": "Failed to update manual session.",
+  "errorAlertsLimitFinite": "Daily limit must be a finite number.",
+  "errorAlertsLimitPositive": "Daily limit must be greater than zero.",
+  "errorAlertsLimitMax": "Daily limit exceeds the maximum supported value.",
+  "errorAlertsLimitAtLeastOneByte": "Daily limit must be at least 1 byte.",
+  "errorAlertsThresholdRange": "Alert threshold must be between 1% and 100%.",
+  "errorAlertsThresholdDuplicate": "Duplicate alert threshold: {percent}%.",
+  "@errorAlertsThresholdDuplicate": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "errorAlertsEnableWithoutLimit": "Cannot enable daily usage alerts without a positive daily limit.",
+  "errorReassignSelectAtLeastOne": "Select at least one session.",
+  "errorReassignNetworkMissing": "The selected network no longer exists.",
+  "errorReassignSessionsMissing": "Some selected sessions no longer exist. Reload and try again.",
+  "errorReassignOnlyUnassigned": "Only unassigned sessions can be reassigned.",
+  "errorReassignOpMissing": "This change no longer exists.",
+  "errorReassignAlreadyUndone": "This change was already undone.",
+  "errorSessionsLoadFailed": "Failed to load sessions. Pull down to retry.",
+  "errorMonitoringStartFailed": "Monitoring service did not start.",
+  "errorMonitoringNoActiveSession": "Monitoring service did not report an active session.",
+  "errorMonitoringStopFailed": "Monitoring service did not stop.",
+  "errorMonitoringUnexpected": "Something went wrong while updating monitoring. Please try again.",
+  "errorMonitoringPlatform": "The monitoring service reported an error. Please try again.",
+  "reassignFailed": "Could not reassign sessions. Please try again.",
+  "unitMb": "MB",
+  "unitGb": "GB",
+  "dateOnly": "Date only"
+}

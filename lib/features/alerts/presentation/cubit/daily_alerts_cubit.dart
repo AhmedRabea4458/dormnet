@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../data/repositories/alert_settings_repository.dart';
 import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
@@ -48,10 +50,12 @@ class DailyAlertsCubit extends Cubit<DailyAlertsState> {
         permissionStatus: permission,
       ));
     } catch (e) {
+      debugPrint('Failed to load alert settings: $e');
       if (_disposed) return;
       emit(state.copyWith(
         isLoading: false,
         errorMessage: 'Failed to load alert settings: $e',
+        errorCode: AppErrorCode.alertsLoadFailed,
       ));
     }
   }
@@ -100,13 +104,17 @@ class DailyAlertsCubit extends Cubit<DailyAlertsState> {
       emit(state.copyWith(
         isSaving: false,
         errorMessage: e.message,
+        errorCode: e.code,
+        errorDetail: e.detail,
       ));
       return false;
     } catch (e) {
+      debugPrint('Could not save alert settings: $e');
       if (_disposed) return false;
       emit(state.copyWith(
         isSaving: false,
         errorMessage: 'Could not save settings: $e',
+        errorCode: AppErrorCode.alertsSaveFailed,
       ));
       return false;
     }

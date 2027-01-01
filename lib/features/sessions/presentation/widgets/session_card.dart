@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/sessions_repository.dart';
 
 class SessionCard extends StatelessWidget {
@@ -23,10 +25,13 @@ class SessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
-    final startTimeStr = AppFormatters.formatTime(s.startTime);
-    final endTimeStr = AppFormatters.formatTime(s.endTime);
+    final isDateOnly = !item.hasExactTimestamps;
+    final startTimeStr = AppFormatters.formatTime(s.startTime, locale: locale);
+    final endTimeStr = AppFormatters.formatTime(s.endTime, locale: locale);
     final isUnassigned = s.networkId == null;
 
     return Card(
@@ -48,7 +53,10 @@ class SessionCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -78,30 +86,29 @@ class SessionCard extends StatelessWidget {
                         ? colorScheme.onSurfaceVariant
                         : Colors.indigo,
                   ),
-                  // Measured / Manual / Recovered type badge
                   if (item.isManual) ...[
                     const SizedBox(width: 6),
                     _RecordTypeBadge(
-                      label: 'Manual',
+                      label: l10n.manual,
                       color: Colors.teal,
                     ),
                   ] else if (item.isRecovered) ...[
                     const SizedBox(width: 6),
                     _RecordTypeBadge(
-                      label: 'Recovered',
+                      label: l10n.recovered,
                       color: Colors.purple,
                     ),
                   ] else ...[
                     const SizedBox(width: 6),
                     _RecordTypeBadge(
-                      label: 'Measured',
+                      label: l10n.measured,
                       color: Colors.indigo,
                     ),
                   ],
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      item.networkName,
+                      item.localizedNetworkName(l10n),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -116,8 +123,10 @@ class SessionCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   // Duration pill
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.teal.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
@@ -125,16 +134,20 @@ class SessionCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.timer_outlined,
+                        Icon(
+                          isDateOnly
+                              ? Icons.event_note_outlined
+                              : Icons.timer_outlined,
                           size: 12,
                           color: Colors.teal,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          (s.durationSeconds == 0 && !item.isManual)
-                              ? 'Unknown'
-                              : AppFormatters.formatDuration(duration),
+                          isDateOnly
+                              ? l10n.dateOnly
+                              : (s.durationSeconds == 0 && !item.isManual)
+                                  ? l10n.unknown
+                                  : AppFormatters.formatDuration(duration),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -154,7 +167,6 @@ class SessionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  // Total Usage primary hero
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -165,7 +177,7 @@ class SessionCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        AppFormatters.formatBytes(s.totalBytes),
+                        AppFormatters.formatBytes(s.totalBytes, locale: locale),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -175,9 +187,10 @@ class SessionCard extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  // Time range (e.g., 10:15 AM – 11:30 AM)
                   Text(
-                    '$startTimeStr – $endTimeStr',
+                    isDateOnly
+                        ? l10n.notRecorded
+                        : '$startTimeStr – $endTimeStr',
                     style: TextStyle(
                       fontSize: 12,
                       color: colorScheme.onSurfaceVariant,
@@ -191,7 +204,10 @@ class SessionCard extends StatelessWidget {
 
               // Row 3: Secondary Down / Up metrics in a subtle container
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(8),
@@ -210,7 +226,12 @@ class SessionCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              'Down: ${AppFormatters.formatBytes(s.downloadBytes)}',
+                              l10n.downPrefix(
+                                AppFormatters.formatBytes(
+                                  s.downloadBytes,
+                                  locale: locale,
+                                ),
+                              ),
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -235,7 +256,12 @@ class SessionCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              'Up: ${AppFormatters.formatBytes(s.uploadBytes)}',
+                              l10n.upPrefix(
+                                AppFormatters.formatBytes(
+                                  s.uploadBytes,
+                                  locale: locale,
+                                ),
+                              ),
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -258,8 +284,6 @@ class SessionCard extends StatelessWidget {
   }
 }
 
-// ── Supporting widget ─────────────────────────────────────────────────────────
-
 class _RecordTypeBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -268,7 +292,10 @@ class _RecordTypeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 6,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/database/app_database.dart';
+import '../../core/utils/localized_errors.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_state.dart';
 import '../../features/alerts/presentation/pages/alerts_settings_page.dart';
@@ -23,7 +24,10 @@ import '../../features/networks/presentation/widgets/network_assignment_card.dar
 import '../../features/networks/presentation/widgets/network_confirmation_card.dart';
 import '../../features/sessions/presentation/widgets/confirm_session_network_change.dart';
 import '../../features/sessions/data/repositories/sessions_repository.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../service_locator.dart';
+import '../settings/app_settings_scope.dart';
+import 'onboarding_card.dart';
 
 class DashboardPage extends StatefulWidget {
   final NetworksRepository? networksRepository;
@@ -263,12 +267,13 @@ class _DashboardPageState extends State<DashboardPage>
     }
 
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           assigned
-              ? 'Network "${created.name}" saved and assigned.'
-              : 'Network "${created.name}" saved.',
+              ? l10n.dashboardNetworkSavedAssigned(created.name)
+              : l10n.dashboardNetworkSaved(created.name),
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -295,14 +300,15 @@ class _DashboardPageState extends State<DashboardPage>
     }
     if (monitoring.isBusy) return;
 
+    final l10n = AppLocalizations.of(context);
     final selected = newId == null
         ? null
         : _networks.state.networks.where((n) => n.id == newId).firstOrNull;
 
     final confirmed = await confirmSessionNetworkChange(
       context,
-      currentLabel: _activeNetwork?.name ?? 'Unassigned',
-      nextLabel: selected?.name ?? 'Unassigned',
+      currentLabel: _activeNetwork?.name ?? l10n.unassigned,
+      nextLabel: selected?.name ?? l10n.unassigned,
     );
     if (!confirmed || !mounted) return;
 
@@ -311,11 +317,14 @@ class _DashboardPageState extends State<DashboardPage>
       _handledSsid = _monitoring.state.detectedSsid;
       _pendingDetection = null;
       if (mounted) {
+        final currentL10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).removeCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Session network changed to ${selected?.name ?? "Unassigned"}.',
+              currentL10n.dashboardNetworkChanged(
+                selected?.name ?? currentL10n.unassigned,
+              ),
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -351,26 +360,36 @@ class _DashboardPageState extends State<DashboardPage>
     final overview = _usageOverview.state;
     final isBusy = monitoring.isBusy;
     final detection = _pendingDetection;
+    final l10n = AppLocalizations.of(context);
+    final settingsController = AppSettingsScope.maybeOf(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NetScope'),
+        title: Text(l10n.appTitle),
         centerTitle: true,
         actions: [
           if (_dailyAlerts != null)
             IconButton(
               icon: const Icon(Icons.notifications_outlined),
-              tooltip: 'Daily Usage Alerts',
+              tooltip: l10n.dashboardAlertsTooltip,
               onPressed: _openAlertsSettings,
             ),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 24,
+            vertical: 20,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (settingsController != null &&
+                  !settingsController.onboardingCompleted) ...[
+                OnboardingCard(controller: settingsController),
+                const SizedBox(height: 12),
+              ],
               CurrentSessionCard(
                 status: monitoring.status,
                 isBusy: isBusy,
@@ -431,10 +450,14 @@ class _DashboardPageState extends State<DashboardPage>
               ],
 
               if (monitoring.status == MonitoringStatus.error &&
-                  monitoring.errorMessage != null) ...[
+                  (monitoring.errorCode != null ||
+                      monitoring.errorMessage != null)) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(10),
@@ -452,7 +475,11 @@ class _DashboardPageState extends State<DashboardPage>
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          monitoring.errorMessage!,
+                          localizeAppError(
+                            l10n,
+                            monitoring.errorCode,
+                            fallbackMessage: monitoring.errorMessage,
+                          ),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.onErrorContainer,
                             fontSize: 13,
@@ -463,7 +490,7 @@ class _DashboardPageState extends State<DashboardPage>
                         onPressed: isBusy
                             ? null
                             : () => _monitoring.clearError(),
-                        child: const Text('Dismiss'),
+                        child: Text(l10n.commonDismiss),
                       ),
                     ],
                   ),
@@ -484,13 +511,11 @@ class _DashboardPageState extends State<DashboardPage>
 
               const SizedBox(height: 10),
 
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
                 child: Text(
-                  'Traffic is measured for the entire Wi-Fi interface — not per SSID. '
-                  'Saved networks only organize and classify sessions; they do not '
-                  'isolate usage.',
-                  style: TextStyle(
+                  l10n.dashboardMeasureNote,
+                  style: const TextStyle(
                     fontSize: 11,
                     color: Colors.grey,
                     height: 1.3,
@@ -507,6 +532,7 @@ class _DashboardPageState extends State<DashboardPage>
                 filter: overview.filter,
                 isLoading: overview.isLoading,
                 errorMessage: overview.errorMessage,
+                errorCode: overview.errorCode,
                 onFilterChanged: _usageOverview.changeDateFilter,
                 onRetry: () => _usageOverview.load(),
               ),

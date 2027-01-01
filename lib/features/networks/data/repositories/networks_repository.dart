@@ -1,11 +1,14 @@
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/wifi_traffic_service.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../datasources/networks_local_datasource.dart';
 import '../datasources/networks_native_datasource.dart';
 
 class DuplicateNetworkException implements Exception {
   final String message;
-  const DuplicateNetworkException(this.message);
+  final AppErrorCode? code;
+  final String? detail;
+  const DuplicateNetworkException(this.message, {this.code, this.detail});
 
   @override
   String toString() => message;
@@ -13,7 +16,8 @@ class DuplicateNetworkException implements Exception {
 
 class NetworkValidationException implements Exception {
   final String message;
-  const NetworkValidationException(this.message);
+  final AppErrorCode? code;
+  const NetworkValidationException(this.message, {this.code});
 
   @override
   String toString() => message;
@@ -48,6 +52,7 @@ class NetworksRepository {
     if (trimmed.isEmpty) {
       throw const NetworkValidationException(
         'Network name cannot be empty.',
+        code: AppErrorCode.networkNameEmpty,
       );
     }
 
@@ -56,6 +61,8 @@ class NetworksRepository {
     if (existing != null) {
       throw DuplicateNetworkException(
         'A network named "$trimmed" already exists.',
+        code: AppErrorCode.networkDuplicate,
+        detail: trimmed,
       );
     }
 
@@ -68,6 +75,8 @@ class NetworksRepository {
           e.toString().contains('2067')) {
         throw DuplicateNetworkException(
           'A network named "$trimmed" already exists.',
+          code: AppErrorCode.networkDuplicate,
+          detail: trimmed,
         );
       }
 

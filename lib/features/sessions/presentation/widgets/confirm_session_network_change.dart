@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/generated/app_localizations.dart';
+
 /// Asks the user to confirm a *mid-session* network change.
-///
-/// Changing the classification while monitoring splits the running session, so
-/// it is a deliberate decision: traffic measured so far keeps the previous
-/// classification and only new traffic is recorded under [nextLabel].
-///
-/// Returns true only when the user explicitly confirmed the change.
 Future<bool> confirmSessionNetworkChange(
   BuildContext context, {
   required String currentLabel,
@@ -16,26 +12,25 @@ Future<bool> confirmSessionNetworkChange(
     context: context,
     builder: (ctx) {
       final theme = Theme.of(ctx);
+      final l10n = AppLocalizations.of(ctx);
       return AlertDialog(
-        title: const Text('Change session network?'),
+        title: Text(l10n.confirmNetworkTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Traffic measured so far stays recorded as “$currentLabel”.',
+              l10n.confirmNetworkCurrent(currentLabel),
               style: const TextStyle(height: 1.4),
             ),
             const SizedBox(height: 10),
             Text(
-              'New traffic is recorded as “$nextLabel”. Monitoring keeps '
-              'running.',
+              l10n.confirmNetworkNext(nextLabel),
               style: const TextStyle(height: 1.4),
             ),
             const SizedBox(height: 12),
             Text(
-              'Only one network can be active at a time, so history gets a '
-              'separate entry for each part.',
+              l10n.confirmNetworkNote,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.35,
@@ -47,11 +42,11 @@ Future<bool> confirmSessionNetworkChange(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Change'),
+            child: Text(l10n.change),
           ),
         ],
       );

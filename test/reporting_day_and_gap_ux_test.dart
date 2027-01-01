@@ -12,6 +12,7 @@ import 'package:dormnet_mini/features/analytics/data/repositories/analytics_repo
 import 'package:dormnet_mini/features/sessions/domain/entities/session_with_network.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 void main() {
   group('REL-04: Africa/Cairo reporting-day consistency (Decision D-08)', () {
@@ -99,7 +100,11 @@ void main() {
   });
 
   group('REL-05: Gap visibility & record-type UX', () {
-    Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
+    Widget wrap(Widget child) => MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        );
 
     Session makeSession({
       int id = 1,
