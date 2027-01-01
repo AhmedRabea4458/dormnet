@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/repositories/sessions_repository.dart';
 import 'manual_entry_sheet.dart';
@@ -378,7 +379,7 @@ class SessionDetailsSheet extends StatelessWidget {
                               ),
                             ),
                             icon: const Icon(Icons.edit_outlined, size: 17),
-                            label: const Text('Edit Entry'),
+                            label: Text(AppLocalizations.of(context).commonEdit),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -425,7 +426,7 @@ class SessionDetailsSheet extends StatelessWidget {
                   else
                     OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Close'),
+                      child: Text(AppLocalizations.of(context).commonClose),
                     ),
                 ],
               ),
@@ -444,17 +445,19 @@ class SessionDetailsSheet extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
+    final deletedMsg = AppLocalizations.of(context).entryDeleted;
+    final deleteFailedMsg = AppLocalizations.of(context).deleteEntryFailed;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Entry'),
+        title: Text(AppLocalizations.of(context).deleteEntryTitle),
         content: const Text(
           'This will permanently delete this manual usage entry. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -476,11 +479,12 @@ class SessionDetailsSheet extends StatelessWidget {
       await repo.deleteManualEntry(item.session.id);
       nav.pop(true);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Entry deleted.')),
+        SnackBar(content: Text(deletedMsg)),
       );
     } catch (e) {
+      debugPrint('Delete failed: $e');
       messenger.showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
+        SnackBar(content: Text(deleteFailedMsg)),
       );
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class ChooseNetworkSheet extends StatelessWidget {
   final List<Network> networks;
@@ -154,7 +155,7 @@ class ChooseNetworkSheet extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Keep Unassigned'),
+              child: Text(AppLocalizations.of(context).keepUnassigned),
             ),
           ],
         ),

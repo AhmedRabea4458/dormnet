@@ -45,6 +45,7 @@ import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit
 import 'package:dormnet_mini/features/sessions/presentation/widgets/manual_entry_sheet.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 import 'support/fake_monitoring_service.dart';
 
@@ -302,7 +303,11 @@ void main() {
         uploadBytes: 0,
       );
 
-      await tester.pumpWidget(const MaterialApp(home: HistoryPage()));
+      await tester.pumpWidget(const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HistoryPage(),
+      ));
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionCard), findsNWidgets(3));
@@ -331,7 +336,11 @@ void main() {
         uploadBytes: 10 * 1024 * 1024,
       );
 
-      await tester.pumpWidget(const MaterialApp(home: HistoryPage()));
+      await tester.pumpWidget(const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HistoryPage(),
+      ));
       await tester.pumpAndSettle();
 
       expect(find.text('Date only'), findsOneWidget);
@@ -357,7 +366,11 @@ void main() {
         uploadBytes: 0,
       );
 
-      await tester.pumpWidget(const MaterialApp(home: HistoryPage()));
+      await tester.pumpWidget(const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HistoryPage(),
+      ));
       await tester.pumpAndSettle();
 
       expect(find.text('01:30:00'), findsOneWidget);
@@ -710,7 +723,11 @@ void main() {
     testWidgets('UX-06: Completing a session or adding a manual entry refreshes History, Usage Analysis, and Dashboard without pull-to-refresh', (tester) async {
       fakeNative.setWifi(connected: true, ssid: 'DormNet');
 
-      await tester.pumpWidget(const MaterialApp(home: AppShell()));
+      await tester.pumpWidget(const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AppShell(),
+      ));
       await tester.pumpAndSettle();
 
       // Switch to History initially -> empty

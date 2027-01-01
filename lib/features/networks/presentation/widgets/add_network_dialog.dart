@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/networks_repository.dart';
 import '../cubit/networks_cubit.dart';
 
@@ -85,7 +86,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
 
     return AlertDialog(
       scrollable: true,
-      title: const Text('Add Wi-Fi Network'),
+      title: Text(AppLocalizations.of(context).addNetworkTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +115,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       actions: [
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.of(context).commonCancel),
         ),
         FilledButton(
           onPressed: _isSaving ? null : _handleSave,
@@ -127,7 +128,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
                     color: colorScheme.onPrimary,
                   ),
                 )
-              : const Text('Save'),
+              : Text(AppLocalizations.of(context).commonSave),
         ),
       ],
     );

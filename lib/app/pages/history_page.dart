@@ -25,6 +25,7 @@ class HistoryPage extends StatefulWidget {
   final NetworksRepository? networksRepository;
   final ReassignmentRepository? reassignmentRepository;
   final DateTime? referenceTime;
+  final bool isActive;
 
   const HistoryPage({
     super.key,
@@ -32,6 +33,7 @@ class HistoryPage extends StatefulWidget {
     this.networksRepository,
     this.reassignmentRepository,
     this.referenceTime,
+    this.isActive = true,
   });
 
   @override
@@ -84,7 +86,7 @@ class _HistoryPageState extends State<HistoryPage> {
     );
     if (saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Manual entry saved.')),
+        SnackBar(content: Text(AppLocalizations.of(context).manualEntrySaved)),
       );
       await _sessionsCubit.fetch();
     }
@@ -127,19 +129,22 @@ class _HistoryPageState extends State<HistoryPage> {
           persist: false,
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
-            label: 'Undo',
+            label: AppLocalizations.of(context).undo,
             onPressed: () async {
+              final undoFailedMsg = AppLocalizations.of(context).undoFailed;
+              final undoneMsg = AppLocalizations.of(context).reassignmentUndone;
               try {
                 final restored = await _sessionsCubit.undo(opId);
                 if (restored == null || !mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Reassignment undone.')),
+                  SnackBar(content: Text(undoneMsg)),
                 );
               } catch (e) {
+                debugPrint('Undo failed: $e');
                 if (!mounted) return;
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(SnackBar(content: Text('Undo failed: $e')));
+                ).showSnackBar(SnackBar(content: Text(undoFailedMsg)));
               }
             },
           ),
@@ -272,7 +277,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             children: [
                               TextButton(
                                 onPressed: _sessionsCubit.clearSelection,
-                                child: const Text('Clear'),
+                                child: Text(AppLocalizations.of(context).commonClear),
                               ),
                               const SizedBox(width: 8),
                               FilledButton.icon(
@@ -281,7 +286,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                   Icons.drive_file_move_outlined,
                                   size: 18,
                                 ),
-                                label: const Text('Reassign'),
+                                label: Text(AppLocalizations.of(context).reassign),
                               ),
                             ],
                           ),
@@ -374,7 +379,7 @@ class _HistoryPageState extends State<HistoryPage> {
               OutlinedButton.icon(
                 onPressed: _sessionsCubit.retry,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry'),
+                label: Text(AppLocalizations.of(context).commonRetry),
               ),
             ],
           ),
@@ -415,7 +420,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 FilledButton.tonalIcon(
                   onPressed: _sessionsCubit.resetFilters,
                   icon: const Icon(Icons.clear_all_rounded),
-                  label: const Text('Reset Filters'),
+                  label: Text(AppLocalizations.of(context).resetFilters),
                 ),
               ],
             ),
@@ -459,12 +464,21 @@ class _HistoryPageState extends State<HistoryPage> {
     return _buildGroupedSessionsList(state);
   }
 
+  @override
+  void didUpdateWidget(covariant HistoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _sessionsCubit.refresh(silent: true);
+    }
+  }
+
   Widget _buildGroupedSessionsList(SessionsState state) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textStyles = context.netScopeTextStyles;
 
-    final nowCairo = ReportingTime.reportingDay(DateTime.now());
+    final nowCairo =
+        ReportingTime.reportingDay(widget.referenceTime ?? DateTime.now());
     final yesterdayCairo = DateTime(
       nowCairo.year,
       nowCairo.month,
@@ -555,7 +569,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
         final item = entry as SessionWithNetwork;
         final isUnassigned = item.session.networkId == null;
-        final canSelect = isUnassigned && !item.isManual;
+        final canSelect = isUnassigned && !item.isManual && !item.isRecovered;
 
         return SessionCard(
           item: item,

@@ -326,7 +326,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   ),
                   TextButton(
                     onPressed: _cubit.load,
-                    child: const Text('Retry'),
+                    child: Text(AppLocalizations.of(context).commonRetry),
                   ),
                 ],
               ),
@@ -381,7 +381,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     FilledButton.tonalIcon(
                       onPressed: _resetFilters,
                       icon: const Icon(Icons.clear_all_rounded, size: 18),
-                      label: const Text('Reset Filters'),
+                      label: Text(AppLocalizations.of(context).resetFilters),
                     ),
                   ],
                 ],

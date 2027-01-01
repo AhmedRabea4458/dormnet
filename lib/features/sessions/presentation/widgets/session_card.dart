@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/sessions_repository.dart';
 
 class SessionCard extends StatelessWidget {
@@ -91,7 +92,7 @@ class SessionCard extends StatelessWidget {
         ? '${AppFormatters.formatTime(s.startTime)} – '
             '${AppFormatters.formatTime(s.endTime)}'
         : (item.isManual && !item.hasExactTimestamps)
-            ? 'Date only'
+            ? AppLocalizations.of(context).dateOnly
             : '${AppFormatters.formatTime(s.startTime)} – '
                 '${AppFormatters.formatTime(s.endTime)}';
 

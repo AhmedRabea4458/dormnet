@@ -562,9 +562,9 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                         ),
                         decoration: _fieldDecoration(context),
                         items: [
-                          const DropdownMenuItem<int?>(
+                          DropdownMenuItem<int?>(
                             value: null,
-                            child: Text('Unassigned'),
+                            child: Text(AppLocalizations.of(context).unassigned),
                           ),
                           ...widget.networks.map(
                             (n) => DropdownMenuItem<int?>(

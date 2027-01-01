@@ -14,6 +14,7 @@ import 'package:dormnet_mini/features/alerts/domain/usecases/calculate_daily_usa
 import 'package:dormnet_mini/features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import 'package:dormnet_mini/features/alerts/presentation/pages/alerts_settings_page.dart';
 import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local_datasource.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 class _StubNotifier implements DailyUsageAlertNotifier {
   AlertNotificationPermissionStatus status =
@@ -89,6 +90,8 @@ void main() {
       listenable: themeController,
       builder: (context, _) {
         return MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: NetScopeTheme.light(),
           darkTheme: NetScopeTheme.dark(),
           themeMode: themeController.themeMode,

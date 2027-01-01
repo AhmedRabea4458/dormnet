@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/wifi_detection.dart';
 
 class NetworkConfirmationCard extends StatelessWidget {
@@ -73,7 +74,7 @@ class NetworkConfirmationCard extends StatelessWidget {
             children: [
               TextButton(
                 onPressed: isBusy ? null : onKeepUnassigned,
-                child: const Text('Keep unassigned'),
+                child: Text(AppLocalizations.of(context).keepUnassigned),
               ),
               FilledButton(
                 onPressed: isBusy ? null : onConfirm,

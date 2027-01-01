@@ -253,7 +253,7 @@ void main() {
     expect(find.text('Monitoring'), findsOneWidget);
     expect(find.text('Background active'), findsOneWidget);
     expect(
-      find.text('Wi-Fi: Connected — network name unavailable'),
+      find.text('Wi-Fi: Connected — Network name unavailable'),
       findsOneWidget,
     );
     expect(find.text('Total Traffic'), findsOneWidget);
@@ -276,7 +276,10 @@ void main() {
     expect(find.text('Daily Usage Alert'), findsOneWidget);
     expect(find.text('Configure'), findsOneWidget);
     expect(find.text('Usage Overview'), findsOneWidget);
-    expect(find.text('Completed sessions • excludes live'), findsOneWidget);
+    expect(
+      find.text('Recorded usage (includes manual entries) • excludes live'),
+      findsOneWidget,
+    );
     expect(find.text('7D'), findsOneWidget);
     expect(find.text('30D'), findsOneWidget);
 

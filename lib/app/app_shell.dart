@@ -50,10 +50,12 @@ class _AppShellState extends State<AppShell> {
             DashboardPage(
               networksRepository: widget.networksRepository,
               sessionsRepository: widget.sessionsRepository,
+              isActive: _currentIndex == 0,
             ),
             HistoryPage(
               networksRepository: widget.networksRepository,
               sessionsRepository: widget.sessionsRepository,
+              isActive: _currentIndex == 1,
             ),
             SettingsPage(
               onOnboardingReplay: () {

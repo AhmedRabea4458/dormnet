@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../app/service_locator.dart';
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
@@ -208,7 +209,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
 
     if (ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily usage alert settings saved.')),
+        SnackBar(content: Text(AppLocalizations.of(context).alertsSaved)),
       );
     }
   }
@@ -237,7 +238,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 ),
               )
             : null,
-        title: const Text('Daily Usage Alerts'),
+        title: Text(AppLocalizations.of(context).alertsTitle),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(
@@ -841,20 +842,36 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
             null,
           )
         : switch (perm.reason) {
+            'not_requested' => (
+                Icons.notifications_none_outlined,
+                semantic.warning,
+                'Not Set',
+                NetScopeSemanticRole.warning,
+                'Notifications not turned on yet',
+                'Allow notifications so NetScope can alert you when daily usage crosses your thresholds.',
+              ),
             'permission_denied' => (
                 Icons.notifications_off_outlined,
                 semantic.warning,
                 'Denied',
                 NetScopeSemanticRole.warning,
-                'Notifications disabled',
+                'Notifications blocked in settings',
                 'Notification permission is denied. Enable it in Android settings to receive alerts.',
+              ),
+            'permanently_denied' => (
+                Icons.notifications_off_outlined,
+                semantic.warning,
+                'Blocked',
+                NetScopeSemanticRole.warning,
+                'Notifications blocked in settings',
+                'Notification permission is blocked in Android settings. Open settings to allow alerts.',
               ),
             'notifications_disabled' => (
                 Icons.notifications_off_outlined,
                 semantic.warning,
                 'Turned Off',
                 NetScopeSemanticRole.warning,
-                'Notifications disabled',
+                'Notifications blocked in settings',
                 'App notifications are turned off in Android system settings.',
               ),
             'channel_disabled' => (
@@ -950,7 +967,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                   TextButton.icon(
                     onPressed: () => _cubit.openNotificationSettings(),
                     icon: const Icon(Icons.settings_outlined, size: 17),
-                    label: const Text('Open Notification Settings'),
+                    label: Text(AppLocalizations.of(context).alertsOpenSettings),
                   ),
                 ],
               ),

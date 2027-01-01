@@ -21,6 +21,7 @@ import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit
 import 'package:dormnet_mini/features/sessions/presentation/widgets/manual_entry_sheet.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 import 'support/fake_monitoring_service.dart';
 
@@ -89,6 +90,8 @@ void main() {
       listenable: themeController,
       builder: (context, _) {
         return MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: NetScopeTheme.light(),
           darkTheme: NetScopeTheme.dark(),
           themeMode: themeController.themeMode,
@@ -212,7 +215,7 @@ void main() {
     expect(find.text('Manual Entry'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
     expect(find.text('Backup sync note'), findsOneWidget);
-    expect(find.text('Edit Entry'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
 
     // Delete manual entry via confirmation dialog

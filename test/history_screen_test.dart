@@ -28,6 +28,7 @@ import 'package:dormnet_mini/features/sessions/data/datasources/sessions_local_d
 import 'package:dormnet_mini/features/sessions/data/repositories/sessions_repository.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 import 'package:dormnet_mini/main.dart';
 
 void main() {
@@ -73,6 +74,8 @@ void main() {
 
   Widget createHistoryWidget() {
     return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
       home: HistoryPage(
         networksRepository: networksRepo,

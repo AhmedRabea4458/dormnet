@@ -105,7 +105,7 @@ class UsageOverviewCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Completed sessions • excludes live',
+                    'Recorded usage (includes manual entries) • excludes live',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -208,7 +208,7 @@ class UsageOverviewCard extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: onRetry,
                       icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: const Text('Retry'),
+                      label: Text(AppLocalizations.of(context).commonRetry),
                     ),
                   ],
                 ],
@@ -413,30 +413,30 @@ class _PeriodSegmentedControl extends StatelessWidget {
               onSelected: onSelect,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 168),
-              itemBuilder: (ctx) => const [
+              itemBuilder: (ctx) => [
                 PopupMenuItem(
                   value: DateFilterType.today,
-                  child: Text('Today'),
+                  child: Text(AppLocalizations.of(ctx).dateToday),
                 ),
                 PopupMenuItem(
                   value: DateFilterType.yesterday,
-                  child: Text('Yesterday'),
+                  child: Text(AppLocalizations.of(ctx).dateYesterday),
                 ),
                 PopupMenuItem(
                   value: DateFilterType.last7Days,
-                  child: Text('Last 7 Days'),
+                  child: Text(AppLocalizations.of(ctx).dateLast7Days),
                 ),
                 PopupMenuItem(
                   value: DateFilterType.last30Days,
-                  child: Text('Last 30 Days'),
+                  child: Text(AppLocalizations.of(ctx).dateLast30Days),
                 ),
                 PopupMenuItem(
                   value: DateFilterType.thisMonth,
-                  child: Text('This Month'),
+                  child: Text(AppLocalizations.of(ctx).dateThisMonth),
                 ),
                 PopupMenuItem(
                   value: DateFilterType.custom,
-                  child: Text('Custom Range'),
+                  child: Text(AppLocalizations.of(ctx).dateCustomRange),
                 ),
               ],
               child: SizedBox(

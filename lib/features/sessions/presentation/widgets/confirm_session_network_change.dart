@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/generated/app_localizations.dart';
+
 /// Asks the user to confirm a *mid-session* network change.
 ///
 /// Changing the classification while monitoring splits the running session, so
@@ -17,7 +19,7 @@ Future<bool> confirmSessionNetworkChange(
       final colorScheme = theme.colorScheme;
       return AlertDialog(
         scrollable: true,
-        title: const Text('Change session network?'),
+        title: Text(AppLocalizations.of(context).confirmNetworkTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,11 +54,11 @@ Future<bool> confirmSessionNetworkChange(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Change'),
+            child: Text(AppLocalizations.of(context).change),
           ),
         ],
       );

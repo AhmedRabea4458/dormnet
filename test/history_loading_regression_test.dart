@@ -21,6 +21,7 @@ import 'package:dormnet_mini/features/sessions/data/repositories/sessions_reposi
 import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_state.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 import 'support/fake_monitoring_service.dart';
 
@@ -121,6 +122,8 @@ void main() {
 
   Widget buildPage(SessionsRepository sessionsRepo) {
     return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
       home: HistoryPage(
         sessionsRepository: sessionsRepo,

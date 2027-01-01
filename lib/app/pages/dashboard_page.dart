@@ -23,6 +23,7 @@ import '../../features/networks/presentation/widgets/choose_network_sheet.dart';
 import '../../features/networks/presentation/widgets/network_confirmation_card.dart';
 import '../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../features/sessions/presentation/widgets/confirm_session_network_change.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../service_locator.dart';
 import '../settings/app_settings_controller.dart';
 import '../settings/app_settings_scope.dart';
@@ -32,12 +33,14 @@ class DashboardPage extends StatefulWidget {
   final NetworksRepository? networksRepository;
   final SessionsRepository? sessionsRepository;
   final MonitoringCubit? monitoringCubit;
+  final bool isActive;
 
   const DashboardPage({
     super.key,
     this.networksRepository,
     this.sessionsRepository,
     this.monitoringCubit,
+    this.isActive = true,
   });
 
   @override
@@ -485,7 +488,7 @@ class _DashboardPageState extends State<DashboardPage>
                       TextButton(
                         onPressed:
                             isBusy ? null : () => _monitoring.clearError(),
-                        child: const Text('Dismiss'),
+                        child: Text(AppLocalizations.of(context).commonDismiss),
                       ),
                     ],
                   ),

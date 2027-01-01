@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/wifi_traffic_service.dart';
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/active_session_state.dart';
 import '../cubit/monitoring_state.dart';
@@ -106,7 +107,7 @@ class CurrentSessionCard extends StatelessWidget {
         ? 'Wi-Fi: Not connected'
         : (ssid != null && ssid!.isNotEmpty)
             ? 'Wi-Fi: Connected — "$ssid"'
-            : 'Wi-Fi: Connected — network name unavailable';
+            : 'Wi-Fi: Connected — Network name unavailable';
 
     final startBlockedOffline = !isActive && !wifiConnected;
 
@@ -383,7 +384,7 @@ class CurrentSessionCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: isBusy ? null : onAddNetworkPressed,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Network'),
+                  label: Text(AppLocalizations.of(context).addNetwork),
                   style: TextButton.styleFrom(
                     foregroundColor: colorScheme.primary,
                     minimumSize: NetScopeTokens.minTouchTargetSize,
@@ -434,9 +435,9 @@ class CurrentSessionCard extends StatelessWidget {
                         color: colorScheme.onSurface,
                       ),
                       items: [
-                        const DropdownMenuItem<int?>(
+                        DropdownMenuItem<int?>(
                           value: null,
-                          child: Text('Unassigned'),
+                          child: Text(AppLocalizations.of(context).unassigned),
                         ),
                         ...savedNetworks.map(
                           (net) => DropdownMenuItem<int?>(
