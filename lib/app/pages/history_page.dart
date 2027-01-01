@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../../core/utils/formatters.dart';
+import '../../core/utils/localized_errors.dart';
+import '../../core/utils/reporting_time.dart';
 import '../../features/analytics/presentation/widgets/usage_analysis_tab.dart';
 import '../../features/networks/data/repositories/networks_repository.dart';
 import '../../features/sessions/data/repositories/reassignment_repository.dart';
+import '../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../features/sessions/presentation/cubit/sessions_cubit.dart';
 import '../../features/sessions/presentation/cubit/sessions_state.dart';
 import '../../features/sessions/presentation/widgets/classification_changes_sheet.dart';
@@ -13,7 +17,7 @@ import '../../features/sessions/presentation/widgets/manual_entry_sheet.dart';
 import '../../features/sessions/presentation/widgets/reassign_sheet.dart';
 import '../../features/sessions/presentation/widgets/session_card.dart';
 import '../../features/sessions/presentation/widgets/session_details_sheet.dart';
-import '../../features/sessions/data/repositories/sessions_repository.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../service_locator.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -37,9 +41,6 @@ class _HistoryPageState extends State<HistoryPage> {
   late final NetworksRepository _networksRepo;
   late final ReassignmentRepository _reassignmentRepo;
 
-  /// Session list, filters, selection and error state live in the feature
-  /// cubit; this screen renders them and forwards user actions. The
-  /// repositories are kept here because the sheets take them directly.
   late final SessionsCubit _sessionsCubit;
   StreamSubscription<SessionsState>? _sessionsSubscription;
 
@@ -48,8 +49,10 @@ class _HistoryPageState extends State<HistoryPage> {
     super.initState();
     _sessionsRepo = widget.sessionsRepository ?? getIt<SessionsRepository>();
     _networksRepo = widget.networksRepository ?? getIt<NetworksRepository>();
-    _reassignmentRepo =
-        widget.reassignmentRepository ?? getIt<ReassignmentRepository>();
+    _reassignmentRepo = widget.reassignmentRepository ??
+        (getIt.isRegistered<ReassignmentRepository>()
+            ? getIt<ReassignmentRepository>()
+            : ReassignmentRepository());
 
     _sessionsCubit = (widget.sessionsRepository != null ||
             widget.networksRepository != null ||
@@ -75,8 +78,9 @@ class _HistoryPageState extends State<HistoryPage> {
       networks: networks,
     );
     if (saved && mounted) {
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Manual entry saved.')),
+        SnackBar(content: Text(l10n.manualEntrySaved)),
       );
       await _sessionsCubit.fetch();
     }
@@ -108,37 +112,39 @@ class _HistoryPageState extends State<HistoryPage> {
 
       _sessionsCubit.clearSelection();
 
-      // Show the SnackBar before the refresh so its timer starts immediately.
-      // Replace (not queue behind) any SnackBar still on screen.
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
       final messenger = ScaffoldMessenger.of(context);
       messenger.removeCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            'Reassigned $count session${count > 1 ? 's' : ''} to $netName.',
-          ),
-          // Flutter 3.41 defaults `persist` to `action != null`, which keeps a
-          // SnackBar with an Undo action on screen until it is dismissed.
+          content: Text(l10n.reassignedSnackbar(count, netName)),
           persist: false,
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
-            label: 'Undo',
+            label: l10n.undo,
             onPressed: () async {
-              // Guard: one undo at a time — the cubit ignores a tap that
-              // arrives while an earlier undo is still running, and rethrows
-              // repository failures (e.g. already undone) for this handler.
               try {
                 final restored = await _sessionsCubit.undo(opId);
                 if (restored == null || !mounted) return;
+                final undoL10n = AppLocalizations.of(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Reassignment undone.')),
+                  SnackBar(content: Text(undoL10n.reassignmentUndone)),
                 );
               } catch (e) {
+                debugPrint('Undo failed: $e');
                 if (!mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('Undo failed: $e')));
+                final undoL10n = AppLocalizations.of(context);
+                final msg = e is ReassignmentException
+                    ? localizeAppError(
+                        undoL10n,
+                        e.code,
+                        fallbackMessage: undoL10n.undoFailed,
+                      )
+                    : undoL10n.undoFailed;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(msg)),
+                );
               }
             },
           ),
@@ -152,24 +158,32 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final sessionsState = _sessionsCubit.state;
+    final l10n = AppLocalizations.of(context);
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Session History'),
+          title: Text(l10n.historyTitle),
           centerTitle: true,
           actions: [
             IconButton(
               icon: const Icon(Icons.history_rounded),
-              tooltip: 'Classification changes',
+              tooltip: l10n.classificationChangesTitle,
               onPressed: () =>
                   ClassificationChangesSheet.show(context, _reassignmentRepo),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.list_alt_rounded), text: 'Sessions'),
-              Tab(icon: Icon(Icons.analytics_outlined), text: 'Usage Analysis'),
+              Tab(
+                icon: const Icon(Icons.list_alt_rounded),
+                text: l10n.tabSessions,
+              ),
+              Tab(
+                icon: const Icon(Icons.analytics_outlined),
+                text: l10n.tabUsageAnalysis,
+              ),
             ],
           ),
         ),
@@ -185,7 +199,12 @@ class _HistoryPageState extends State<HistoryPage> {
                   children: [
                     // Filter bar
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        12,
+                        16,
+                        8,
+                      ),
                       child: HistoryFilterBar(
                         networks: sessionsState.networks,
                         selectedNetworkId: sessionsState.selectedNetworkId,
@@ -201,25 +220,28 @@ class _HistoryPageState extends State<HistoryPage> {
                     if (sessionsState.selectedSessionIds.isNotEmpty)
                       Container(
                         color: Theme.of(context).colorScheme.primaryContainer,
-                        padding: const EdgeInsets.symmetric(
+                        padding: const EdgeInsetsDirectional.symmetric(
                           horizontal: 16,
                           vertical: 8,
                         ),
                         child: Row(
                           children: [
-                            Text(
-                              '${sessionsState.selectedSessionIds.length} unassigned selected',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer,
+                            Expanded(
+                              child: Text(
+                                l10n.selectedUnassignedCount(
+                                  sessionsState.selectedSessionIds.length,
+                                ),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             TextButton(
                               onPressed: _sessionsCubit.clearSelection,
-                              child: const Text('Clear'),
+                              child: Text(l10n.commonClear),
                             ),
                             const SizedBox(width: 8),
                             FilledButton.icon(
@@ -228,14 +250,14 @@ class _HistoryPageState extends State<HistoryPage> {
                                 Icons.drive_file_move_outlined,
                                 size: 18,
                               ),
-                              label: const Text('Reassign'),
+                              label: Text(l10n.reassign),
                             ),
                           ],
                         ),
                       ),
 
                     // Content Area
-                    Expanded(child: _buildBody(sessionsState)),
+                    Expanded(child: _buildBody(sessionsState, l10n)),
                   ],
                 ),
               ),
@@ -251,15 +273,20 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  Widget _buildBody(SessionsState state) {
+  Widget _buildBody(SessionsState state, AppLocalizations l10n) {
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (state.errorMessage != null) {
+    if (state.errorCode != null || state.errorMessage != null) {
+      final errText = localizeAppError(
+        l10n,
+        state.errorCode,
+        fallbackMessage: state.errorMessage,
+      );
       return Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -270,7 +297,7 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                state.errorMessage!,
+                errText,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
@@ -281,7 +308,7 @@ class _HistoryPageState extends State<HistoryPage> {
               OutlinedButton.icon(
                 onPressed: _sessionsCubit.fetch,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry'),
+                label: Text(l10n.commonRetry),
               ),
             ],
           ),
@@ -291,10 +318,9 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (state.sessions.isEmpty) {
       if (state.hasActiveFilter) {
-        // Empty state when filters return no results
         return Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -304,21 +330,25 @@ class _HistoryPageState extends State<HistoryPage> {
                   color: Colors.grey.withValues(alpha: 0.6),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'No sessions match your filters',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Text(
+                  l10n.noSessionsMatch,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Try choosing a different network or date range.',
+                Text(
+                  l10n.noSessionsMatchHint,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.tonalIcon(
                   onPressed: _sessionsCubit.resetFilters,
                   icon: const Icon(Icons.clear_all_rounded),
-                  label: const Text('Reset Filters'),
+                  label: Text(l10n.resetFilters),
                 ),
               ],
             ),
@@ -326,10 +356,9 @@ class _HistoryPageState extends State<HistoryPage> {
         );
       }
 
-      // Empty state when no sessions exist at all
       return Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -339,15 +368,19 @@ class _HistoryPageState extends State<HistoryPage> {
                 color: Colors.grey.withValues(alpha: 0.6),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'No sessions recorded yet',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Text(
+                l10n.noSessionsRecorded,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Start and stop a session on the Dashboard to see your traffic history here.',
+              Text(
+                l10n.noSessionsRecordedHint,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey),
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
               ),
             ],
           ),
@@ -355,30 +388,31 @@ class _HistoryPageState extends State<HistoryPage> {
       );
     }
 
-    return _buildGroupedSessionsList(state);
+    return _buildGroupedSessionsList(state, l10n);
   }
 
-  Widget _buildGroupedSessionsList(SessionsState state) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+  Widget _buildGroupedSessionsList(
+    SessionsState state,
+    AppLocalizations l10n,
+  ) {
+    final today = ReportingTime.reportingDay(DateTime.now());
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    final locale = l10n.localeName;
 
-    // Build flat list of items: either a header (String) or a SessionWithNetwork
     final listItems = <Object>[];
     DateTime? lastDate;
 
     for (final item in state.sessions) {
-      final sDate = item.session.startTime.toLocal();
-      final sessionDay = DateTime(sDate.year, sDate.month, sDate.day);
+      final sessionDay = ReportingTime.reportingDay(item.session.startTime);
 
       if (lastDate == null || !lastDate.isAtSameMomentAs(sessionDay)) {
         String header;
         if (sessionDay.isAtSameMomentAs(today)) {
-          header = 'Today';
+          header = l10n.dateToday;
         } else if (sessionDay.isAtSameMomentAs(yesterday)) {
-          header = 'Yesterday';
+          header = l10n.dateYesterday;
         } else {
-          header = AppFormatters.formatDate(sessionDay);
+          header = AppFormatters.formatCalendarDate(sessionDay, locale: locale);
         }
         listItems.add(header);
         lastDate = sessionDay;
@@ -387,17 +421,17 @@ class _HistoryPageState extends State<HistoryPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 20),
       itemCount: listItems.length,
       itemBuilder: (context, index) {
         final entry = listItems[index];
 
         if (entry is String) {
           return Padding(
-            padding: EdgeInsets.only(
+            padding: EdgeInsetsDirectional.only(
               top: index == 0 ? 4 : 14,
               bottom: 8,
-              left: 2,
+              start: 2,
             ),
             child: Row(
               children: [
@@ -423,7 +457,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
         final item = entry as SessionWithNetwork;
         final isUnassigned = item.session.networkId == null;
-        // Manual records are not reassignable via multi-select.
         final canSelect = isUnassigned && !item.isManual;
 
         return SessionCard(
@@ -432,16 +465,19 @@ class _HistoryPageState extends State<HistoryPage> {
           onSelectionChanged: canSelect
               ? (val) => _sessionsCubit.setSessionSelected(item.session.id, val)
               : null,
-          onTap: () {
+          onTap: () async {
             if (state.selectedSessionIds.isNotEmpty && canSelect) {
               _sessionsCubit.toggleSessionSelected(item.session.id);
             } else {
-              SessionDetailsSheet.show(
+              final changed = await SessionDetailsSheet.show(
                 context,
                 item,
                 sessionsRepository: _sessionsRepo,
                 networks: _sessionsCubit.state.networks,
               );
+              if (changed && mounted) {
+                await _sessionsCubit.fetch();
+              }
             }
           },
         );
@@ -487,11 +523,12 @@ class _AddManualEntryFabState extends State<_AddManualEntryFab> {
   Widget build(BuildContext context) {
     final onSessionsTab = (_tabController?.index ?? 0) == 0;
     if (!onSessionsTab) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
     return FloatingActionButton.extended(
       onPressed: widget.onTap,
       icon: const Icon(Icons.add_rounded),
-      label: const Text('Add Usage'),
-      tooltip: 'Add manual historical usage entry',
+      label: Text(l10n.addUsage),
+      tooltip: l10n.addManualUsageTooltip,
     );
   }
 }

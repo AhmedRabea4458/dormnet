@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../domain/entities/active_session_state.dart';
 import '../../domain/entities/traffic_snapshot.dart';
@@ -146,6 +147,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
           isStarting: false,
           status: MonitoringStatus.error,
           errorMessage: 'Monitoring service did not start.',
+          errorCode: AppErrorCode.monitoringStartFailed,
         ));
         return false;
       }
@@ -168,6 +170,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
           isStarting: false,
           status: MonitoringStatus.error,
           errorMessage: 'Monitoring service did not report an active session.',
+          errorCode: AppErrorCode.monitoringNoActiveSession,
         ));
         return false;
       }
@@ -206,6 +209,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
           isStarting: false,
           status: MonitoringStatus.error,
           errorMessage: _errorText(e),
+          errorCode: _errorCode(e),
         ));
       }
       return false;
@@ -231,6 +235,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
           isStopping: false,
           status: MonitoringStatus.error,
           errorMessage: 'Monitoring service did not stop.',
+          errorCode: AppErrorCode.monitoringStopFailed,
         ));
         return;
       }
@@ -256,6 +261,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
           isStopping: false,
           status: MonitoringStatus.error,
           errorMessage: _errorText(e),
+          errorCode: _errorCode(e),
         ));
       }
     } finally {
@@ -517,8 +523,16 @@ class MonitoringCubit extends Cubit<MonitoringState> {
 
   void _emitError(Object e) {
     if (_disposed) return;
-    emit(state.copyWith(errorMessage: _errorText(e)));
+    emit(state.copyWith(
+      errorMessage: _errorText(e),
+      errorCode: _errorCode(e),
+    ));
   }
+
+  AppErrorCode _errorCode(Object e) =>
+      e is PlatformException
+          ? AppErrorCode.monitoringPlatformError
+          : AppErrorCode.monitoringUnexpectedError;
 
   String _errorText(Object e) {
     if (e is PlatformException) {

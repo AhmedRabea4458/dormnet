@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../domain/entities/usage_data.dart';
 
@@ -18,6 +19,7 @@ class UsageOverviewState extends Equatable {
 
   final bool isLoading;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
 
   const UsageOverviewState({
     this.filter = const DateFilterValue(type: DateFilterType.today),
@@ -27,6 +29,7 @@ class UsageOverviewState extends Equatable {
     // replaces it with the first loaded numbers.
     this.isLoading = true,
     this.errorMessage,
+    this.errorCode,
   });
 
   UsageOverviewState copyWith({
@@ -35,6 +38,7 @@ class UsageOverviewState extends Equatable {
     List<DailyUsage>? dailyUsage,
     bool? isLoading,
     String? errorMessage,
+    AppErrorCode? errorCode,
     bool clearError = false,
   }) {
     return UsageOverviewState(
@@ -43,9 +47,17 @@ class UsageOverviewState extends Equatable {
       dailyUsage: dailyUsage ?? this.dailyUsage,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorCode: clearError ? null : errorCode ?? this.errorCode,
     );
   }
 
   @override
-  List<Object?> get props => [filter, overviewData, dailyUsage, isLoading, errorMessage];
+  List<Object?> get props => [
+        filter,
+        overviewData,
+        dailyUsage,
+        isLoading,
+        errorMessage,
+        errorCode,
+      ];
 }

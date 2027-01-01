@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/app_error_code.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/networks_repository.dart';
 import '../cubit/networks_cubit.dart';
 
@@ -21,7 +24,9 @@ class AddNetworkDialog extends StatefulWidget {
 
 class _AddNetworkDialogState extends State<AddNetworkDialog> {
   late final TextEditingController _textController;
-  String? _errorText;
+  AppErrorCode? _errorCode;
+  String? _errorDetail;
+  String? _fallbackError;
   bool _isSaving = false;
 
   @override
@@ -40,14 +45,18 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
     final name = _textController.text.trim();
     if (name.isEmpty) {
       setState(() {
-        _errorText = 'Network name cannot be empty.';
+        _errorCode = AppErrorCode.networkNameEmpty;
+        _errorDetail = null;
+        _fallbackError = null;
       });
       return;
     }
 
     setState(() {
       _isSaving = true;
-      _errorText = null;
+      _errorCode = null;
+      _errorDetail = null;
+      _fallbackError = null;
     });
 
     try {
@@ -59,24 +68,28 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = e.message;
+          _errorCode = e.code ?? AppErrorCode.networkDuplicate;
+          _errorDetail = e.detail ?? name;
+          _fallbackError = e.message;
         });
       }
     } on NetworkValidationException catch (e) {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = e.message;
+          _errorCode = e.code ?? AppErrorCode.networkNameEmpty;
+          _errorDetail = null;
+          _fallbackError = e.message;
         });
       }
     } catch (e) {
-      // The raw driver message is long and truncated in the dialog, so it is
-      // logged instead of shown to the user.
       debugPrint('Add network failed: $e');
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = 'Could not save the network. Please try again.';
+          _errorCode = AppErrorCode.networkSaveFailed;
+          _errorDetail = null;
+          _fallbackError = null;
         });
       }
     }
@@ -84,15 +97,25 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final errorText = (_errorCode != null || _fallbackError != null)
+        ? localizeAppError(
+            l10n,
+            _errorCode,
+            detail: _errorDetail,
+            fallbackMessage: _fallbackError,
+          )
+        : null;
+
     return AlertDialog(
-      title: const Text('Add Wi-Fi Network'),
+      title: Text(l10n.addNetworkTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Enter a name to identify this network profile (e.g. Dorm WiFi, Library).',
-            style: TextStyle(fontSize: 13, color: Colors.grey),
+          Text(
+            l10n.addNetworkDescription,
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -101,9 +124,9 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
             enabled: !_isSaving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              labelText: 'Network Name',
-              hintText: 'e.g. Dorm WiFi',
-              errorText: _errorText,
+              labelText: l10n.addNetworkNameLabel,
+              hintText: l10n.addNetworkNameHint,
+              errorText: errorText,
               border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _handleSave(),
@@ -113,7 +136,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       actions: [
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.commonCancel),
         ),
         FilledButton(
           onPressed: _isSaving ? null : _handleSave,
@@ -126,7 +149,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Save'),
+              : Text(l10n.commonSave),
         ),
       ],
     );

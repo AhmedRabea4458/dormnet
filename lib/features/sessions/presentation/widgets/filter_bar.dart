@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/date_filter.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../cubit/sessions_state.dart';
 
 class HistoryFilterBar extends StatelessWidget {
@@ -19,16 +21,26 @@ class HistoryFilterBar extends StatelessWidget {
     required this.onDateFilterChanged,
   });
 
-  Future<void> _handleDateSelection(BuildContext context, DateFilterType type) async {
+  Future<void> _handleDateSelection(
+    BuildContext context,
+    DateFilterType type,
+  ) async {
     if (type == DateFilterType.custom) {
       final now = DateTime.now();
       final picked = await showDateRangePicker(
         context: context,
         firstDate: DateTime(2020),
         lastDate: DateTime(now.year + 5),
-        initialDateRange: (dateFilter.customStart != null && dateFilter.customEnd != null)
-            ? DateTimeRange(start: dateFilter.customStart!, end: dateFilter.customEnd!)
-            : DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+        initialDateRange:
+            (dateFilter.customStart != null && dateFilter.customEnd != null)
+                ? DateTimeRange(
+                    start: dateFilter.customStart!,
+                    end: dateFilter.customEnd!,
+                  )
+                : DateTimeRange(
+                    start: now.subtract(const Duration(days: 7)),
+                    end: now,
+                  ),
       );
 
       if (picked != null) {
@@ -47,15 +59,21 @@ class HistoryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 14,
+          vertical: 10,
+        ),
         child: Column(
           children: [
             // Row 1: Network Filter
@@ -63,9 +81,12 @@ class HistoryFilterBar extends StatelessWidget {
               children: [
                 const Icon(Icons.wifi_rounded, size: 18, color: Colors.indigo),
                 const SizedBox(width: 8),
-                const Text(
-                  'Network:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                Text(
+                  l10n.filterNetworkLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -76,13 +97,13 @@ class HistoryFilterBar extends StatelessWidget {
                       isDense: true,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        color: colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
                       ),
                       items: [
-                        const DropdownMenuItem<int?>(
+                        DropdownMenuItem<int?>(
                           value: null,
-                          child: Text('All Networks'),
+                          child: Text(l10n.filterAllNetworks),
                         ),
                         ...networks.map(
                           (net) => DropdownMenuItem<int?>(
@@ -90,9 +111,9 @@ class HistoryFilterBar extends StatelessWidget {
                             child: Text(net.name),
                           ),
                         ),
-                        const DropdownMenuItem<int?>(
+                        DropdownMenuItem<int?>(
                           value: SessionsState.unassignedNetworkValue,
-                          child: Text('Unassigned'),
+                          child: Text(l10n.unassigned),
                         ),
                       ],
                       onChanged: onNetworkChanged,
@@ -107,11 +128,18 @@ class HistoryFilterBar extends StatelessWidget {
             // Row 2: Date Filter
             Row(
               children: [
-                const Icon(Icons.calendar_today_rounded, size: 18, color: Colors.teal),
+                const Icon(
+                  Icons.calendar_today_rounded,
+                  size: 18,
+                  color: Colors.teal,
+                ),
                 const SizedBox(width: 8),
-                const Text(
-                  'Period:',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                Text(
+                  l10n.filterPeriodLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -122,41 +150,41 @@ class HistoryFilterBar extends StatelessWidget {
                       isDense: true,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        color: colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: DateFilterType.allTime,
-                          child: Text('All Time'),
+                          child: Text(l10n.dateAllTime),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.today,
-                          child: Text('Today'),
+                          child: Text(l10n.dateToday),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.yesterday,
-                          child: Text('Yesterday'),
+                          child: Text(l10n.dateYesterday),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.thisWeek,
-                          child: Text('This Week'),
+                          child: Text(l10n.dateThisWeek),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.last7Days,
-                          child: Text('Last 7 Days'),
+                          child: Text(l10n.dateLast7Days),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.last30Days,
-                          child: Text('Last 30 Days'),
+                          child: Text(l10n.dateLast30Days),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.thisMonth,
-                          child: Text('This Month'),
+                          child: Text(l10n.dateThisMonth),
                         ),
                         DropdownMenuItem(
                           value: DateFilterType.custom,
-                          child: Text('Custom Range...'),
+                          child: Text('${l10n.dateCustomRange}...'),
                         ),
                       ],
                       onChanged: (newType) {
@@ -175,11 +203,12 @@ class HistoryFilterBar extends StatelessWidget {
                 dateFilter.customEnd != null) ...[
               const SizedBox(height: 6),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerEnd,
                 child: InkWell(
-                  onTap: () => _handleDateSelection(context, DateFilterType.custom),
+                  onTap: () =>
+                      _handleDateSelection(context, DateFilterType.custom),
                   child: Text(
-                    dateFilter.label,
+                    dateFilter.label(l10n),
                     style: const TextStyle(
                       fontSize: 11,
                       color: Colors.teal,
@@ -195,4 +224,3 @@ class HistoryFilterBar extends StatelessWidget {
     );
   }
 }
-

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class NetworkAssignmentCard extends StatelessWidget {
   const NetworkAssignmentCard({
@@ -24,6 +25,7 @@ class NetworkAssignmentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final validSelection =
         networks.any((n) => n.id == selectedNetworkId) ? selectedNetworkId : null;
 
@@ -37,7 +39,10 @@ class NetworkAssignmentCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -45,18 +50,26 @@ class NetworkAssignmentCard extends StatelessWidget {
               children: [
                 const Icon(Icons.wifi_rounded, size: 20, color: Colors.indigo),
                 const SizedBox(width: 8),
-                const Text(
-                  'Session Network',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    l10n.sessionNetworkTitle,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
                 TextButton.icon(
                   onPressed: isBusy ? null : onAddPressed,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Network'),
+                  label: Text(l10n.addNetwork),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding:
+                        const EdgeInsetsDirectional.symmetric(horizontal: 8),
                     textStyle: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -66,8 +79,10 @@ class NetworkAssignmentCard extends StatelessWidget {
             if (networks.isEmpty)
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: 16,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
@@ -83,14 +98,16 @@ class NetworkAssignmentCard extends StatelessWidget {
                       size: 26,
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'No saved networks yet',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    Text(
+                      l10n.noSavedNetworksYet,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Save a network name (e.g. Dorm WiFi) to classify sessions.',
+                      l10n.saveNetworkToClassify,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -101,7 +118,7 @@ class NetworkAssignmentCard extends StatelessWidget {
                     FilledButton.tonalIcon(
                       onPressed: isBusy ? null : onAddPressed,
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add Network'),
+                      label: Text(l10n.addNetwork),
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
@@ -112,8 +129,10 @@ class NetworkAssignmentCard extends StatelessWidget {
             else ...[
               InputDecorator(
                 decoration: InputDecoration(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -125,9 +144,9 @@ class NetworkAssignmentCard extends StatelessWidget {
                     isExpanded: true,
                     isDense: true,
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('Unassigned'),
+                        child: Text(l10n.unassigned),
                       ),
                       ...networks.map(
                         (net) => DropdownMenuItem<int?>(

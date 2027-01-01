@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../core/utils/reporting_time.dart';
 import '../../../../core/widgets/usage_bar_chart.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/usage_data.dart';
 
 class UsageOverviewCard extends StatelessWidget {
@@ -10,6 +15,7 @@ class UsageOverviewCard extends StatelessWidget {
   final DateFilterValue filter;
   final bool isLoading;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
   final ValueChanged<DateFilterValue> onFilterChanged;
   final VoidCallback? onRetry;
 
@@ -20,6 +26,7 @@ class UsageOverviewCard extends StatelessWidget {
     required this.filter,
     required this.isLoading,
     this.errorMessage,
+    this.errorCode,
     required this.onFilterChanged,
     this.onRetry,
   });
@@ -33,31 +40,31 @@ class UsageOverviewCard extends StatelessWidget {
       initialDateRange:
           (filter.customStart != null && filter.customEnd != null)
               ? DateTimeRange(
-                  start: filter.customStart!, end: filter.customEnd!)
+                  start: filter.customStart!,
+                  end: filter.customEnd!,
+                )
               : DateTimeRange(
-                  start: now.subtract(const Duration(days: 7)), end: now),
+                  start: now.subtract(const Duration(days: 7)),
+                  end: now,
+                ),
     );
     if (picked != null) {
-      onFilterChanged(DateFilterValue(
-        type: DateFilterType.custom,
-        customStart: picked.start,
-        customEnd: picked.end,
-      ));
+      onFilterChanged(
+        DateFilterValue(
+          type: DateFilterType.custom,
+          customStart: picked.start,
+          customEnd: picked.end,
+        ),
+      );
     }
   }
 
-  /// Zero-fills [dailyUsage] across the selected period so the chart renders
-  /// one consistent slot per day.
-  ///
-  /// The repository only returns days that have usage; without this, sparse
-  /// periods stretch the few data-days across the full chart width. Ranges
-  /// longer than 62 days (open-ended / very long custom ranges) are left as-is.
   List<DailyUsage> _paddedDailyUsage() {
     final (start, end) = filter.toDateRange();
     if (start == null || end == null) return dailyUsage;
 
-    final startDay = DateTime(start.year, start.month, start.day);
-    final endDay = DateTime(end.year, end.month, end.day);
+    final startDay = ReportingTime.reportingDay(start);
+    final endDay = ReportingTime.reportingDay(end);
     final dayCount = endDay.difference(startDay).inDays + 1;
     if (dayCount <= 0 || dayCount > 62) return dailyUsage;
 
@@ -77,6 +84,9 @@ class UsageOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
+    final hasError = errorCode != null || errorMessage != null;
 
     return Card(
       elevation: 0,
@@ -86,24 +96,30 @@ class UsageOverviewCard extends StatelessWidget {
         side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsetsDirectional.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Header ──────────────────────────────────────────────
             Row(
               children: [
-                Icon(Icons.bar_chart_rounded,
-                    size: 20, color: colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Usage Overview',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                Icon(
+                  Icons.bar_chart_rounded,
+                  size: 20,
+                  color: colorScheme.primary,
                 ),
-                const Spacer(),
-                // Period selector dropdown
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.overviewTitle,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 DropdownButtonHideUnderline(
                   child: DropdownButton<DateFilterType>(
                     value: filter.type,
@@ -113,30 +129,30 @@ class UsageOverviewCard extends StatelessWidget {
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w600,
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: DateFilterType.today,
-                        child: Text('Today'),
+                        child: Text(l10n.dateToday),
                       ),
                       DropdownMenuItem(
                         value: DateFilterType.yesterday,
-                        child: Text('Yesterday'),
+                        child: Text(l10n.dateYesterday),
                       ),
                       DropdownMenuItem(
                         value: DateFilterType.last7Days,
-                        child: Text('Last 7 Days'),
+                        child: Text(l10n.dateLast7Days),
                       ),
                       DropdownMenuItem(
                         value: DateFilterType.last30Days,
-                        child: Text('Last 30 Days'),
+                        child: Text(l10n.dateLast30Days),
                       ),
                       DropdownMenuItem(
                         value: DateFilterType.thisMonth,
-                        child: Text('This Month'),
+                        child: Text(l10n.dateThisMonth),
                       ),
                       DropdownMenuItem(
                         value: DateFilterType.custom,
-                        child: Text('Custom Range'),
+                        child: Text(l10n.dateCustomRange),
                       ),
                     ],
                     onChanged: (type) {
@@ -155,14 +171,13 @@ class UsageOverviewCard extends StatelessWidget {
             // Scope disclaimer
             const SizedBox(height: 2),
             Text(
-              'Completed sessions only • excludes live session',
+              l10n.overviewCompletedOnly,
               style: TextStyle(
                 fontSize: 11.5,
                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
               ),
             ),
 
-            // Show custom range tap-to-edit label
             if (filter.type == DateFilterType.custom &&
                 filter.customStart != null &&
                 filter.customEnd != null) ...[
@@ -170,7 +185,7 @@ class UsageOverviewCard extends StatelessWidget {
               GestureDetector(
                 onTap: () => _pickCustomRange(context),
                 child: Text(
-                  filter.label,
+                  filter.label(l10n),
                   style: TextStyle(
                     fontSize: 11,
                     color: colorScheme.primary,
@@ -189,10 +204,13 @@ class UsageOverviewCard extends StatelessWidget {
                   child: CircularProgressIndicator(),
                 ),
               )
-            else if (errorMessage != null)
+            else if (hasError)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: 16,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(12),
@@ -206,7 +224,12 @@ class UsageOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      errorMessage!,
+                      localizeAppError(
+                        l10n,
+                        errorCode,
+                        fallbackMessage:
+                            errorMessage ?? l10n.usageOverviewLoadFailed,
+                      ),
                       style: TextStyle(
                         fontSize: 13,
                         color: colorScheme.onErrorContainer,
@@ -218,7 +241,7 @@ class UsageOverviewCard extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onRetry,
                         icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label: const Text('Retry'),
+                        label: Text(l10n.commonRetry),
                       ),
                     ],
                   ],
@@ -227,7 +250,10 @@ class UsageOverviewCard extends StatelessWidget {
             else if (overviewData.totalBytes == 0)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: 20,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
@@ -244,7 +270,8 @@ class UsageOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'No completed sessions in this period',
+                      l10n.overviewNoSessionsTitle,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -253,7 +280,7 @@ class UsageOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Sessions appear here after monitoring stops or Wi-Fi rotates.',
+                      l10n.overviewNoSessionsSubtitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -267,22 +294,31 @@ class UsageOverviewCard extends StatelessWidget {
               // ── Metrics ─────────────────────────────────────────────
               _MetricRow(
                 icon: Icons.download_rounded,
-                label: 'Download',
-                value: AppFormatters.formatBytes(overviewData.downloadBytes),
+                label: l10n.metricDownload,
+                value: AppFormatters.formatBytes(
+                  overviewData.downloadBytes,
+                  locale: locale,
+                ),
                 color: Colors.blue,
               ),
               const SizedBox(height: 6),
               _MetricRow(
                 icon: Icons.upload_rounded,
-                label: 'Upload',
-                value: AppFormatters.formatBytes(overviewData.uploadBytes),
+                label: l10n.metricUpload,
+                value: AppFormatters.formatBytes(
+                  overviewData.uploadBytes,
+                  locale: locale,
+                ),
                 color: Colors.orange,
               ),
               const SizedBox(height: 6),
               _MetricRow(
                 icon: Icons.sync_alt_rounded,
-                label: 'Total',
-                value: AppFormatters.formatBytes(overviewData.totalBytes),
+                label: l10n.metricTotal,
+                value: AppFormatters.formatBytes(
+                  overviewData.totalBytes,
+                  locale: locale,
+                ),
                 color: Colors.purple,
               ),
 
@@ -293,7 +329,7 @@ class UsageOverviewCard extends StatelessWidget {
 
               const SizedBox(height: 4),
               Text(
-                'All sessions · all networks',
+                l10n.overviewAllSessionsNetworks,
                 style: TextStyle(
                   fontSize: 10,
                   color: colorScheme.onSurface.withValues(alpha: 0.5),
@@ -306,8 +342,6 @@ class UsageOverviewCard extends StatelessWidget {
     );
   }
 }
-
-// ── Private widgets ────────────────────────────────────────────────────────
 
 class _MetricRow extends StatelessWidget {
   final IconData icon;
@@ -328,14 +362,18 @@ class _MetricRow extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 8),
-        Text(label,
-            style:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
         const Spacer(),
         Text(
           value,
           style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700, color: color),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
       ],
     );

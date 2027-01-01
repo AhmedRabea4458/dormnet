@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/wifi_detection.dart';
 
 class NetworkConfirmationCard extends StatelessWidget {
@@ -18,16 +19,15 @@ class NetworkConfirmationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final matched = detection.matchedNetwork;
     final title = matched != null
-        ? 'Saved network detected'
-        : 'New network detected';
+        ? l10n.savedNetworkDetected
+        : l10n.newNetworkDetected;
 
     final description = matched != null
-        ? '“${detection.ssid}” matches your saved profile “${matched.name}”. '
-            'Use it for this session? Traffic measured so far stays Unassigned.'
-        : '“${detection.ssid}” is not saved yet. Add it and use it for this '
-            'session? Traffic measured so far stays Unassigned.';
+        ? l10n.savedNetworkDetectedBody(detection.ssid, matched.name)
+        : l10n.newNetworkDetectedBody(detection.ssid);
 
     return Card(
       elevation: 1,
@@ -37,7 +37,7 @@ class NetworkConfirmationCard extends StatelessWidget {
         side: BorderSide(color: Colors.amber.withValues(alpha: 0.5)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -71,13 +71,15 @@ class NetworkConfirmationCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: isBusy ? null : onKeepUnassigned,
-                  child: const Text('Keep unassigned'),
+                  child: Text(l10n.keepUnassigned),
                 ),
                 const SizedBox(width: 4),
                 FilledButton(
                   onPressed: isBusy ? null : onConfirm,
                   child: Text(
-                    matched != null ? 'Use “${matched.name}”' : 'Add & use',
+                    matched != null
+                        ? l10n.useNamedNetwork(matched.name)
+                        : l10n.addAndUse,
                   ),
                 ),
               ],

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../data/repositories/analytics_repository_impl.dart';
 import '../../domain/repositories/analytics_repository.dart';
@@ -46,6 +47,7 @@ class UsageAnalysisCubit extends Cubit<UsageAnalysisState> {
         state.copyWith(
           isLoading: false,
           errorMessage: 'The start date must be before the end date.',
+          errorCode: AppErrorCode.usageAnalysisDateInvalid,
         ),
       );
     } catch (_) {
@@ -54,6 +56,7 @@ class UsageAnalysisCubit extends Cubit<UsageAnalysisState> {
         state.copyWith(
           isLoading: false,
           errorMessage: 'Could not load usage analysis.',
+          errorCode: AppErrorCode.usageAnalysisLoadFailed,
         ),
       );
     }

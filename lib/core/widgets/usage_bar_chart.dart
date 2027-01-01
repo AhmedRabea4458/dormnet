@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/utils/formatters.dart';
 import '../../features/analytics/domain/entities/usage_data.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// Small daily bar chart shared by the Dashboard overview and the History
 /// Usage Analysis tab.
@@ -27,12 +29,13 @@ class UsageBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (dailyUsage.isEmpty) {
       return SizedBox(
         height: height,
         child: Center(
           child: Text(
-            'No usage data for this period',
+            l10n.noUsageDataPeriod,
             style: TextStyle(
               fontSize: 12,
               color:
@@ -51,11 +54,14 @@ class UsageBarChart extends StatelessWidget {
         ? (count > 20 ? 4 : 2)
         : 1;
 
-    return SizedBox(
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(dailyUsage.length, (index) {
+    // Keep the time axis chronological left-to-right even in RTL locales.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: List.generate(dailyUsage.length, (index) {
           final day = dailyUsage[index];
           final ratio = maxBytes > 0 ? day.totalBytes / maxBytes : 0.0;
           // A day with no usage gets an empty slot rather than a minimum-height
@@ -67,7 +73,10 @@ class UsageBarChart extends StatelessWidget {
           final isLast = index == count - 1;
           final isStep = index % labelInterval == 0;
           final showLabel = isFirst || isLast || isStep;
-          final label = '${day.date.month}/${day.date.day}';
+          final label = AppFormatters.formatChartMonthDay(
+            day.date,
+            locale: l10n.localeName,
+          );
 
           return Expanded(
             child: Padding(
@@ -123,8 +132,9 @@ class UsageBarChart extends StatelessWidget {
                 ],
               ),
             ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }

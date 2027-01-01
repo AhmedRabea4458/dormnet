@@ -16,10 +16,12 @@ import 'package:dormnet_mini/features/networks/data/datasources/networks_local_d
 import 'package:dormnet_mini/features/networks/data/datasources/networks_native_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/repositories/networks_repository.dart';
 import 'package:dormnet_mini/features/sessions/data/datasources/sessions_local_datasource.dart';
+import 'package:dormnet_mini/features/sessions/data/datasources/sessions_native_datasource.dart';
 import 'package:dormnet_mini/features/sessions/data/repositories/reassignment_repository.dart';
 import 'package:dormnet_mini/features/sessions/data/repositories/sessions_repository.dart';
 import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 import 'support/fake_monitoring_service.dart';
 
@@ -33,11 +35,15 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     final sessionsLocal = SessionsLocalDataSource(db);
+    final fakeService = FakeMonitoringService();
     networksRepo = NetworksRepository(
       NetworksLocalDataSource(db),
-      NetworksNativeDataSource(FakeMonitoringService()),
+      NetworksNativeDataSource(fakeService),
     );
-    sessionsRepo = SessionsRepository(localDataSource: sessionsLocal);
+    sessionsRepo = SessionsRepository(
+      localDataSource: sessionsLocal,
+      nativeDataSource: SessionsNativeDataSource(fakeService),
+    );
     reassignmentRepo = ReassignmentRepository(localDataSource: sessionsLocal);
     analyticsRepo = AnalyticsRepositoryImpl(
       dataSource: AnalyticsLocalDataSource(db),
@@ -369,6 +375,8 @@ void main() {
   group('HistoryPage Tabs & Multi-Select Widget Tests', () {
     Widget buildHistoryApp() {
       return MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
         home: HistoryPage(
           networksRepository: networksRepo,
@@ -392,7 +400,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(UsageAnalysisTab), findsOneWidget);
-      expect(find.text('All networks'), findsOneWidget);
+      expect(find.text('All Networks'), findsOneWidget);
     });
 
     testWidgets(

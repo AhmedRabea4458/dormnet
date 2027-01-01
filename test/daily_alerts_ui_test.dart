@@ -14,6 +14,7 @@ import 'package:dormnet_mini/features/alerts/presentation/cubit/daily_alerts_cub
 import 'package:dormnet_mini/features/alerts/presentation/pages/alerts_settings_page.dart';
 import 'package:dormnet_mini/features/alerts/presentation/widgets/daily_usage_alert_card.dart';
 import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local_datasource.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 class _FakeAlertNotifier implements DailyUsageAlertNotifier {
   AlertNotificationPermissionStatus permissionStatus =
@@ -46,7 +47,11 @@ void main() {
   final ref = DateTime.utc(2026, 11, 20, 12, 0);
 
   group('DailyUsageAlertCard states', () {
-    Widget wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
+    Widget wrap(Widget child) => MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        );
 
     testWidgets('shows No limit state', (tester) async {
       final status = DailyUsageStatus(
@@ -203,6 +208,8 @@ void main() {
           ));
 
       await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: AlertsSettingsPage(cubit: cubit, referenceTime: ref),
       ));
       await tester.pumpAndSettle();
@@ -244,6 +251,8 @@ void main() {
       );
 
       await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: AlertsSettingsPage(cubit: cubit, referenceTime: ref),
       ));
       await tester.pumpAndSettle();
@@ -258,6 +267,8 @@ void main() {
 
     testWidgets('tapping DailyUsageAlertCard navigates to AlertsSettingsPage', (tester) async {
       await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (context) => Scaffold(
             body: DailyUsageAlertCard(

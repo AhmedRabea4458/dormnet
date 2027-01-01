@@ -1,9 +1,13 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/app_error_code.dart';
+
 /// Thrown when daily usage alert settings fail validation.
 class AlertSettingsValidationException implements Exception {
   final String message;
-  const AlertSettingsValidationException(this.message);
+  final AppErrorCode? code;
+  final String? detail;
+  const AlertSettingsValidationException(this.message, {this.code, this.detail});
 
   @override
   String toString() => message;
@@ -49,11 +53,13 @@ class DailyUsageAlertSettings extends Equatable {
     if (gb.isNaN || gb.isInfinite) {
       throw const AlertSettingsValidationException(
         'Daily limit must be a finite number.',
+        code: AppErrorCode.alertsNonFinite,
       );
     }
     if (gb <= 0) {
       throw const AlertSettingsValidationException(
         'Daily limit must be greater than zero.',
+        code: AppErrorCode.alertsNotPositive,
       );
     }
 
@@ -61,6 +67,7 @@ class DailyUsageAlertSettings extends Equatable {
     if (gb >= maxGb) {
       throw const AlertSettingsValidationException(
         'Daily limit exceeds the maximum supported value.',
+        code: AppErrorCode.alertsExceedsMax,
       );
     }
 
@@ -68,6 +75,7 @@ class DailyUsageAlertSettings extends Equatable {
     if (bytes <= 0) {
       throw const AlertSettingsValidationException(
         'Daily limit must be at least 1 byte.',
+        code: AppErrorCode.alertsBelowOneByte,
       );
     }
     return bytes;
@@ -79,6 +87,7 @@ class DailyUsageAlertSettings extends Equatable {
     if (limitBytes <= 0) {
       throw const AlertSettingsValidationException(
         'Daily limit bytes must be greater than zero.',
+        code: AppErrorCode.alertsLimitBytesNotPositive,
       );
     }
   }
@@ -91,6 +100,7 @@ class DailyUsageAlertSettings extends Equatable {
     if (thresholds.isEmpty) {
       throw const AlertSettingsValidationException(
         'At least one alert threshold is required.',
+        code: AppErrorCode.alertsThresholdsEmpty,
       );
     }
 
@@ -99,11 +109,14 @@ class DailyUsageAlertSettings extends Equatable {
       if (value <= 0 || value > maxThresholdPercent) {
         throw AlertSettingsValidationException(
           'Alert threshold must be between 1 and $maxThresholdPercent.',
+          code: AppErrorCode.alertsThresholdRange,
         );
       }
       if (!seen.add(value)) {
         throw AlertSettingsValidationException(
           'Duplicate alert threshold: $value%.',
+          code: AppErrorCode.alertsDuplicateThreshold,
+          detail: '$value',
         );
       }
     }

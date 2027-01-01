@@ -2,21 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/sessions_repository.dart';
 
 /// A modal bottom sheet for creating or editing a Manual Historical Usage Entry
 /// (MAN-04).
-///
-/// Call [ManualEntrySheet.showAdd] to open the creation form.
-/// Call [ManualEntrySheet.showEdit] to open the edit form pre-filled from an
-/// existing manual session.
 class ManualEntrySheet extends StatefulWidget {
   final SessionsRepository sessionsRepository;
   final List<Network> networks;
-
-  /// When non-null, the sheet is in edit mode and [editSession] is the record
-  /// being edited.
   final Session? editSession;
 
   const ManualEntrySheet({
@@ -90,7 +86,8 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   final _notesController = TextEditingController();
 
   bool _saving = false;
-  String? _errorMessage;
+  AppErrorCode? _errorCode;
+  String? _errorFallback;
 
   bool get _isEdit => widget.editSession != null;
 
@@ -99,7 +96,6 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     super.initState();
     final edit = widget.editSession;
     if (edit != null) {
-      // Pre-fill from existing record
       _selectedDate = edit.startTime.toLocal();
       if (edit.hasExactTimestamps &&
           edit.startTime != edit.endTime &&
@@ -112,7 +108,6 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
       _selectedNetworkId = edit.networkId;
       _notesController.text = edit.notes ?? '';
 
-      // Determine best unit for download / upload
       final dl = edit.downloadBytes;
       final ul = edit.uploadBytes;
       if (dl >= 1024 * 1024 * 1024) {
@@ -121,8 +116,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
             (dl / (1024 * 1024 * 1024)).toStringAsFixed(3);
       } else {
         _downloadUnit = 'MB';
-        _downloadController.text =
-            (dl / (1024 * 1024)).toStringAsFixed(2);
+        _downloadController.text = (dl / (1024 * 1024)).toStringAsFixed(2);
       }
       if (ul >= 1024 * 1024 * 1024) {
         _uploadUnit = 'GB';
@@ -130,8 +124,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
             (ul / (1024 * 1024 * 1024)).toStringAsFixed(3);
       } else {
         _uploadUnit = 'MB';
-        _uploadController.text =
-            (ul / (1024 * 1024)).toStringAsFixed(2);
+        _uploadController.text = (ul / (1024 * 1024)).toStringAsFixed(2);
       }
     } else {
       _selectedDate = DateTime.now();
@@ -154,30 +147,33 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   }
 
   Future<void> _pickDate() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
-      helpText: 'Select usage date',
+      helpText: l10n.datePickerUsageDateHelp,
     );
     if (picked != null) setState(() => _selectedDate = picked);
   }
 
   Future<void> _pickStartTime() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showTimePicker(
       context: context,
       initialTime: _startTime ?? TimeOfDay.now(),
-      helpText: 'Start time',
+      helpText: l10n.timePickerStartHelp,
     );
     if (picked != null) setState(() => _startTime = picked);
   }
 
   Future<void> _pickEndTime() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showTimePicker(
       context: context,
       initialTime: _endTime ?? TimeOfDay.now(),
-      helpText: 'End time',
+      helpText: l10n.timePickerEndHelp,
     );
     if (picked != null) setState(() => _endTime = picked);
   }
@@ -188,14 +184,19 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   }
 
   Future<void> _save() async {
-    setState(() => _errorMessage = null);
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _errorCode = null;
+      _errorFallback = null;
+    });
 
     if (!_formKey.currentState!.validate()) return;
 
-    // Both-or-neither check
     if ((_startTime == null) != (_endTime == null)) {
-      setState(() => _errorMessage =
-          'Provide both start and end times, or leave both empty.');
+      setState(() {
+        _errorCode = null;
+        _errorFallback = l10n.manualEntryErrorBothTimes;
+      });
       return;
     }
 
@@ -203,7 +204,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final endDt = _combine(_selectedDate, _endTime);
 
     if (startDt != null && endDt != null && !endDt.isAfter(startDt)) {
-      setState(() => _errorMessage = 'End time must be after start time.');
+      setState(() {
+        _errorCode = AppErrorCode.sessionManualEndAfterStart;
+        _errorFallback = l10n.manualEntryErrorEndAfterStart;
+      });
       return;
     }
 
@@ -211,8 +215,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final ulBytes = _toBytes(_uploadController.text, _uploadUnit);
 
     if (dlBytes == 0 && ulBytes == 0) {
-      setState(() =>
-          _errorMessage = 'At least one of download or upload must be non-zero.');
+      setState(() {
+        _errorCode = null;
+        _errorFallback = l10n.manualEntryErrorAtLeastOne;
+      });
       return;
     }
 
@@ -247,13 +253,25 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
 
       if (mounted) Navigator.of(context).pop(true);
     } on SessionValidationException catch (e) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = e.message;
+        _errorCode = e.code;
+        _errorFallback = e.message;
+        _saving = false;
+      });
+    } on SessionRepositoryException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorCode = e.code ?? AppErrorCode.manualSaveFailed;
+        _errorFallback = null;
         _saving = false;
       });
     } catch (e) {
+      debugPrint('Manual entry save failed: $e');
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Could not save entry: $e';
+        _errorCode = AppErrorCode.manualSaveFailed;
+        _errorFallback = null;
         _saving = false;
       });
     }
@@ -264,12 +282,22 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final mediaQuery = MediaQuery.of(context);
+    final l10n = AppLocalizations.of(context);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+    final errorMessage = (_errorCode != null || _errorFallback != null)
+        ? localizeAppError(
+            l10n,
+            _errorCode,
+            fallbackMessage: _errorFallback ?? l10n.manualEntryErrorSaveFailed,
+          )
+        : null;
 
     return Padding(
       padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 24),
           child: Form(
             key: _formKey,
             child: Column(
@@ -298,20 +326,27 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                         color: Colors.teal.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.edit_note_rounded,
-                          color: Colors.teal, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      _isEdit ? 'Edit Manual Entry' : 'Add Manual Usage',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
+                      child: const Icon(
+                        Icons.edit_note_rounded,
+                        color: Colors.teal,
+                        size: 20,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _isEdit
+                            ? l10n.manualEntryEditTitle
+                            : l10n.manualEntryAddTitle,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
+                      tooltip: l10n.commonClose,
                       visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).pop(false),
                     ),
@@ -320,7 +355,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
 
                 const SizedBox(height: 4),
                 Text(
-                  'Record historical usage from before monitoring started.',
+                  l10n.manualEntrySubtitle,
                   style: TextStyle(
                     fontSize: 12,
                     color: colorScheme.onSurfaceVariant,
@@ -330,31 +365,39 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 const SizedBox(height: 20),
 
                 // ── Date ───────────────────────────────────────────────
-                _SectionLabel(label: 'Date', required: true),
+                _SectionLabel(label: l10n.fieldDate, required: true),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: Text(AppFormatters.formatDate(_selectedDate)),
+                  label: Text(
+                    AppFormatters.formatCalendarDate(
+                      _selectedDate,
+                      locale: l10n.localeName,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 16),
 
                 // ── Optional time range ────────────────────────────────
-                _SectionLabel(label: 'Time Range (optional)'),
+                _SectionLabel(label: l10n.fieldTimeRangeOptional),
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: _TimePickerButton(
-                        label: 'Start',
+                        label: l10n.timeStart,
                         time: _startTime,
                         onTap: _pickStartTime,
                         onClear: _startTime != null
@@ -366,12 +409,17 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Icon(Icons.arrow_forward_rounded,
-                        size: 16, color: Colors.grey),
+                    Icon(
+                      isRtl
+                          ? Icons.arrow_back_rounded
+                          : Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: Colors.grey,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _TimePickerButton(
-                        label: 'End',
+                        label: l10n.timeEnd,
                         time: _endTime,
                         onTap: _pickEndTime,
                         onClear: _endTime != null
@@ -387,7 +435,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Provide both times or leave both empty.',
+                    l10n.manualEntryProvideBothTimesHelp,
                     style: TextStyle(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant,
@@ -398,44 +446,53 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 const SizedBox(height: 16),
 
                 // ── Download ───────────────────────────────────────────
-                _SectionLabel(label: 'Download'),
+                _SectionLabel(label: l10n.fieldDownload),
                 const SizedBox(height: 6),
                 _UsageField(
                   controller: _downloadController,
                   unit: _downloadUnit,
+                  invalidNumberMessage: l10n.manualEntryErrorInvalidNumber,
+                  mbLabel: l10n.unitMb,
+                  gbLabel: l10n.unitGb,
                   onUnitChanged: (u) => setState(() => _downloadUnit = u!),
                 ),
 
                 const SizedBox(height: 12),
 
                 // ── Upload ─────────────────────────────────────────────
-                _SectionLabel(label: 'Upload'),
+                _SectionLabel(label: l10n.fieldUpload),
                 const SizedBox(height: 6),
                 _UsageField(
                   controller: _uploadController,
                   unit: _uploadUnit,
+                  invalidNumberMessage: l10n.manualEntryErrorInvalidNumber,
+                  mbLabel: l10n.unitMb,
+                  gbLabel: l10n.unitGb,
                   onUnitChanged: (u) => setState(() => _uploadUnit = u!),
                 ),
 
                 const SizedBox(height: 16),
 
                 // ── Network ────────────────────────────────────────────
-                _SectionLabel(label: 'Network'),
+                _SectionLabel(label: l10n.fieldNetwork),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<int?>(
                   initialValue: _selectedNetworkId,
                   decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     prefixIcon: const Icon(Icons.wifi_rounded, size: 18),
                     isDense: true,
                   ),
                   items: [
-                    const DropdownMenuItem<int?>(
+                    DropdownMenuItem<int?>(
                       value: null,
-                      child: Text('Unassigned'),
+                      child: Text(l10n.unassigned),
                     ),
                     ...widget.networks.map(
                       (n) => DropdownMenuItem<int?>(
@@ -450,41 +507,48 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 const SizedBox(height: 16),
 
                 // ── Notes ──────────────────────────────────────────────
-                _SectionLabel(label: 'Notes (optional)'),
+                _SectionLabel(label: l10n.fieldNotesOptional),
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _notesController,
                   maxLines: 2,
                   maxLength: 200,
                   decoration: InputDecoration(
-                    hintText: 'e.g. "Morning usage before install"',
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                    hintText: l10n.manualEntryNotesHint,
+                    contentPadding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     isDense: true,
                   ),
                 ),
 
                 // ── Error message ──────────────────────────────────────
-                if (_errorMessage != null) ...[
+                if (errorMessage != null) ...[
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.errorContainer
-                          .withValues(alpha: 0.4),
+                      color: colorScheme.errorContainer.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.error_outline_rounded,
-                            size: 16, color: colorScheme.error),
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 16,
+                          color: colorScheme.error,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            _errorMessage!,
+                            errorMessage,
                             style: TextStyle(
                               fontSize: 12,
                               color: colorScheme.error,
@@ -511,7 +575,11 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                           ),
                         )
                       : const Icon(Icons.save_rounded, size: 18),
-                  label: Text(_isEdit ? 'Save Changes' : 'Save Entry'),
+                  label: Text(
+                    _isEdit
+                        ? l10n.manualEntrySaveChanges
+                        : l10n.manualEntrySaveEntry,
+                  ),
                 ),
               ],
             ),
@@ -521,8 +589,6 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     );
   }
 }
-
-// ── Supporting widgets ────────────────────────────────────────────────────────
 
 class _SectionLabel extends StatelessWidget {
   final String label;
@@ -571,7 +637,10 @@ class _TimePickerButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 10,
+          vertical: 10,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         backgroundColor:
             set ? colorScheme.primaryContainer.withValues(alpha: 0.2) : null,
@@ -594,8 +663,11 @@ class _TimePickerButton extends StatelessWidget {
             const SizedBox(width: 4),
             GestureDetector(
               onTap: onClear,
-              child: Icon(Icons.close_rounded,
-                  size: 14, color: colorScheme.onSurfaceVariant),
+              child: Icon(
+                Icons.close_rounded,
+                size: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],
@@ -607,11 +679,17 @@ class _TimePickerButton extends StatelessWidget {
 class _UsageField extends StatelessWidget {
   final TextEditingController controller;
   final String unit;
+  final String invalidNumberMessage;
+  final String mbLabel;
+  final String gbLabel;
   final ValueChanged<String?> onUnitChanged;
 
   const _UsageField({
     required this.controller,
     required this.unit,
+    required this.invalidNumberMessage,
+    required this.mbLabel,
+    required this.gbLabel,
     required this.onUnitChanged,
   });
 
@@ -623,44 +701,48 @@ class _UsageField extends StatelessWidget {
         Expanded(
           child: TextFormField(
             controller: controller,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
             ],
             decoration: InputDecoration(
               hintText: '0',
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
               isDense: true,
             ),
             validator: (v) {
-              // Both download and upload may be 0 individually; joint
-              // zero check is done in _save() after both are parsed.
               if (v == null || v.trim().isEmpty) return null;
               final d = double.tryParse(v.trim());
-              if (d == null || d < 0) return 'Enter a valid non-negative number';
+              if (d == null || d < 0) return invalidNumberMessage;
               return null;
             },
           ),
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 76,
+          width: 96,
           child: DropdownButtonFormField<String>(
             initialValue: unit,
+            isExpanded: true,
             decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 12),
+              contentPadding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 10,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
               isDense: true,
             ),
-            items: const [
-              DropdownMenuItem(value: 'MB', child: Text('MB')),
-              DropdownMenuItem(value: 'GB', child: Text('GB')),
+            items: [
+              DropdownMenuItem(value: 'MB', child: Text(mbLabel)),
+              DropdownMenuItem(value: 'GB', child: Text(gbLabel)),
             ],
             onChanged: onUnitChanged,
           ),

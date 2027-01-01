@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../domain/entities/usage_data.dart';
 
@@ -21,6 +22,7 @@ class UsageAnalysisState extends Equatable {
 
   final bool isLoading;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
 
   const UsageAnalysisState({
     this.filter = const DateFilterValue(type: DateFilterType.thisWeek),
@@ -30,6 +32,7 @@ class UsageAnalysisState extends Equatable {
     // replaces it with the first loaded numbers.
     this.isLoading = true,
     this.errorMessage,
+    this.errorCode,
   });
 
   UsageAnalysisState copyWith({
@@ -39,6 +42,7 @@ class UsageAnalysisState extends Equatable {
     UsageAnalysisData? data,
     bool? isLoading,
     String? errorMessage,
+    AppErrorCode? errorCode,
     bool clearErrorMessage = false,
   }) {
     return UsageAnalysisState(
@@ -51,6 +55,7 @@ class UsageAnalysisState extends Equatable {
       errorMessage: clearErrorMessage
           ? null
           : errorMessage ?? this.errorMessage,
+      errorCode: clearErrorMessage ? null : errorCode ?? this.errorCode,
     );
   }
 
@@ -61,5 +66,6 @@ class UsageAnalysisState extends Equatable {
     data,
     isLoading,
     errorMessage,
+    errorCode,
   ];
 }

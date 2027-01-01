@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../features/networks/data/repositories/networks_repository.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
@@ -98,6 +99,7 @@ class SessionsCubit extends Cubit<SessionsState> {
         state.copyWith(
           isLoading: false,
           errorMessage: 'Failed to load sessions. Pull down to retry.',
+          errorCode: AppErrorCode.sessionsLoadFailed,
         ),
       );
     }

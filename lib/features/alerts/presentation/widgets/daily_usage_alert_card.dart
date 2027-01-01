@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
 
@@ -23,6 +24,8 @@ class DailyUsageAlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final currentStatus = status;
 
     final String subtitle;
@@ -31,17 +34,20 @@ class DailyUsageAlertCard extends StatelessWidget {
     double? progress;
 
     if (isLoading && currentStatus == null) {
-      subtitle = 'Loading daily usage...';
-      badgeText = 'Loading';
+      subtitle = l10n.alertLoadingSubtitle;
+      badgeText = l10n.alertLoading;
       badgeColor = colorScheme.onSurfaceVariant;
     } else if (currentStatus == null || currentStatus.isUnavailable) {
-      subtitle = 'Usage unavailable — cannot read confirmed data';
-      badgeText = 'Unavailable';
+      subtitle = l10n.alertUnavailableSubtitle;
+      badgeText = l10n.unavailableValue;
       badgeColor = Colors.amber.shade800;
     } else if (!currentStatus.hasLimit) {
-      final used = AppFormatters.formatBytes(currentStatus.usedBytes ?? 0);
-      subtitle = '$used used today • No limit set';
-      badgeText = 'No limit';
+      final used = AppFormatters.formatBytes(
+        currentStatus.usedBytes ?? 0,
+        locale: locale,
+      );
+      subtitle = l10n.alertNoLimitSubtitle(used);
+      badgeText = l10n.alertNoLimit;
       badgeColor = colorScheme.onSurfaceVariant;
     } else {
       final usedBytes = currentStatus.usedBytes ?? 0;
@@ -50,28 +56,34 @@ class DailyUsageAlertCard extends StatelessWidget {
       final pct = currentStatus.usagePercentage ?? 0.0;
       progress = (pct / 100.0).clamp(0.0, 1.0);
 
-      final usedStr = AppFormatters.formatBytes(usedBytes);
-      final limitStr = AppFormatters.formatBytes(limitBytes);
-      final remStr = AppFormatters.formatBytes(remainingBytes);
+      final usedStr = AppFormatters.formatBytes(usedBytes, locale: locale);
+      final limitStr = AppFormatters.formatBytes(limitBytes, locale: locale);
+      final remStr = AppFormatters.formatBytes(remainingBytes, locale: locale);
 
       if (!settings.enabled) {
-        subtitle = '$usedStr / $limitStr • $remStr remaining';
-        badgeText = 'Disabled';
+        subtitle = l10n.alertSubtitleRemaining(usedStr, limitStr, remStr);
+        badgeText = l10n.alertDisabled;
         badgeColor = colorScheme.onSurfaceVariant;
       } else if (currentStatus.limitReached) {
-        subtitle = '$usedStr / $limitStr • Limit reached';
-        badgeText = 'Limit reached';
+        subtitle = l10n.alertSubtitleLimitReached(usedStr, limitStr);
+        badgeText = l10n.alertLimitReached;
         badgeColor = colorScheme.error;
       } else if (pct >= 80.0) {
-        subtitle = '$usedStr / $limitStr • $remStr remaining';
-        badgeText = 'Approaching';
+        subtitle = l10n.alertSubtitleRemaining(usedStr, limitStr, remStr);
+        badgeText = l10n.alertApproaching;
         badgeColor = Colors.amber.shade800;
       } else {
-        subtitle = '$usedStr / $limitStr • $remStr remaining';
-        badgeText = '${pct.toStringAsFixed(0)}%';
+        subtitle = l10n.alertSubtitleRemaining(usedStr, limitStr, remStr);
+        badgeText = l10n.percentLabel(
+          AppFormatters.formatPercentNumber(pct, locale: locale),
+        );
         badgeColor = colorScheme.primary;
       }
     }
+
+    final chevronIcon = Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_left_rounded
+        : Icons.chevron_right_rounded;
 
     return Card(
       elevation: 1,
@@ -80,7 +92,10 @@ class DailyUsageAlertCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -92,10 +107,10 @@ class DailyUsageAlertCard extends StatelessWidget {
                     color: badgeColor,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Daily Usage Alert',
-                      style: TextStyle(
+                      l10n.alertCardTitle,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -123,7 +138,7 @@ class DailyUsageAlertCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Icon(
-                    Icons.chevron_right_rounded,
+                    chevronIcon,
                     size: 20,
                     color: colorScheme.onSurfaceVariant,
                   ),

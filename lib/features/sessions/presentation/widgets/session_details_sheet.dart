@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../core/utils/formatters.dart';
+
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/sessions_repository.dart';
 import 'manual_entry_sheet.dart';
 
@@ -42,14 +45,16 @@ class SessionDetailsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
     final isUnassigned = s.networkId == null;
     final showTimes = item.hasExactTimestamps && s.durationSeconds > 0;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,7 +99,7 @@ class SessionDetailsSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.networkName,
+                        item.localizedNetworkName(l10n),
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -103,39 +108,38 @@ class SessionDetailsSheet extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Session #${s.id}',
+                            l10n.sessionNumber(
+                              AppFormatters.formatInt(s.id, locale: locale),
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          if (isUnassigned) ...[
-                            const SizedBox(width: 6),
+                          if (isUnassigned)
                             _Chip(
-                              label: 'Unassigned',
+                              label: l10n.unassigned,
                               color: Colors.deepOrange,
                               background: Colors.orange.withValues(alpha: 0.15),
                             ),
-                          ],
-                          if (item.isManual) ...[
-                            const SizedBox(width: 6),
+                          if (item.isManual)
                             _Chip(
-                              label: 'Manual',
+                              label: l10n.manual,
                               color: Colors.teal,
                               background: Colors.teal.withValues(alpha: 0.12),
-                            ),
-                          ] else if (item.isRecovered) ...[
-                            const SizedBox(width: 6),
+                            )
+                          else if (item.isRecovered)
                             _Chip(
-                              label: 'Recovered',
+                              label: l10n.recovered,
                               color: Colors.purple,
-                              background:
-                                  Colors.purple.withValues(alpha: 0.12),
+                              background: Colors.purple.withValues(alpha: 0.12),
                             ),
-                          ],
                         ],
                       ),
                     ],
@@ -143,6 +147,7 @@ class SessionDetailsSheet extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
+                  tooltip: l10n.commonClose,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(false),
                 ),
@@ -154,7 +159,7 @@ class SessionDetailsSheet extends StatelessWidget {
             // ── Recovered Interruption Notice (REL-05) ────────────────────
             if (item.isRecovered) ...[
               Container(
-                padding: const EdgeInsets.symmetric(
+                padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 12,
                   vertical: 10,
                 ),
@@ -176,8 +181,7 @@ class SessionDetailsSheet extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Recovered across an unexpected monitoring interruption. '
-                        'Kept Unassigned because the exact network during the gap cannot be verified.',
+                        l10n.recoveredNotice,
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.amber.shade900,
@@ -193,7 +197,10 @@ class SessionDetailsSheet extends StatelessWidget {
 
             // ── Hero Total Traffic Metric Card ─────────────────────────────
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              padding: const EdgeInsetsDirectional.symmetric(
+                vertical: 14,
+                horizontal: 16,
+              ),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(16),
@@ -213,7 +220,7 @@ class SessionDetailsSheet extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Total Traffic',
+                        l10n.totalTraffic,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -226,7 +233,7 @@ class SessionDetailsSheet extends StatelessWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      AppFormatters.formatBytes(s.totalBytes),
+                      AppFormatters.formatBytes(s.totalBytes, locale: locale),
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
@@ -236,7 +243,9 @@ class SessionDetailsSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${s.totalBytes} bytes',
+                    l10n.bytesValue(
+                      AppFormatters.formatInt(s.totalBytes, locale: locale),
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -259,23 +268,39 @@ class SessionDetailsSheet extends StatelessWidget {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Column(
                   children: [
                     _DetailRow(
                       icon: Icons.arrow_downward_rounded,
                       color: Colors.blue,
-                      label: 'Download',
-                      formatted: AppFormatters.formatBytes(s.downloadBytes),
-                      raw: '${s.downloadBytes} bytes',
+                      label: l10n.metricDownload,
+                      formatted: AppFormatters.formatBytes(
+                        s.downloadBytes,
+                        locale: locale,
+                      ),
+                      raw: l10n.bytesValue(
+                        AppFormatters.formatInt(
+                          s.downloadBytes,
+                          locale: locale,
+                        ),
+                      ),
                     ),
                     const Divider(height: 16),
                     _DetailRow(
                       icon: Icons.arrow_upward_rounded,
                       color: Colors.orange,
-                      label: 'Upload',
-                      formatted: AppFormatters.formatBytes(s.uploadBytes),
-                      raw: '${s.uploadBytes} bytes',
+                      label: l10n.metricUpload,
+                      formatted: AppFormatters.formatBytes(
+                        s.uploadBytes,
+                        locale: locale,
+                      ),
+                      raw: l10n.bytesValue(
+                        AppFormatters.formatInt(s.uploadBytes, locale: locale),
+                      ),
                     ),
                   ],
                 ),
@@ -295,15 +320,18 @@ class SessionDetailsSheet extends StatelessWidget {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Column(
                   children: [
                     if (!showTimes && !item.isManual) ...[
-                      const _TimeRow(
+                      _TimeRow(
                         icon: Icons.timer_off_outlined,
                         color: Colors.grey,
-                        label: 'Duration',
-                        value: 'Unknown duration',
+                        label: l10n.metricDuration,
+                        value: l10n.unknownDuration,
                       ),
                       const Divider(height: 16),
                     ],
@@ -311,36 +339,45 @@ class SessionDetailsSheet extends StatelessWidget {
                       _TimeRow(
                         icon: Icons.timer_outlined,
                         color: Colors.teal,
-                        label: 'Duration',
+                        label: l10n.metricDuration,
                         value: AppFormatters.formatDuration(duration),
                       ),
                       const Divider(height: 16),
                       _TimeRow(
                         icon: Icons.play_arrow_outlined,
                         color: Colors.green,
-                        label: 'Started',
-                        value: AppFormatters.formatDateTime(s.startTime),
+                        label: l10n.started,
+                        value: AppFormatters.formatDateTime(
+                          s.startTime,
+                          locale: locale,
+                        ),
                       ),
                       const Divider(height: 16),
                       _TimeRow(
                         icon: Icons.stop_circle_outlined,
                         color: Colors.red,
-                        label: 'Ended',
-                        value: AppFormatters.formatDateTime(s.endTime),
+                        label: l10n.ended,
+                        value: AppFormatters.formatDateTime(
+                          s.endTime,
+                          locale: locale,
+                        ),
                       ),
                     ] else ...[
                       _TimeRow(
                         icon: Icons.calendar_today_outlined,
                         color: Colors.teal,
-                        label: 'Date',
-                        value: AppFormatters.formatDate(s.startTime.toLocal()),
+                        label: l10n.fieldDate,
+                        value: AppFormatters.formatDate(
+                          s.startTime,
+                          locale: locale,
+                        ),
                       ),
                       const Divider(height: 16),
                       _TimeRow(
                         icon: Icons.access_time_rounded,
                         color: colorScheme.onSurfaceVariant,
-                        label: 'Time range',
-                        value: 'Not recorded',
+                        label: l10n.timeRange,
+                        value: l10n.notRecorded,
                       ),
                     ],
                   ],
@@ -361,14 +398,18 @@ class SessionDetailsSheet extends StatelessWidget {
                   ),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.notes_rounded,
-                          size: 16,
-                          color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.notes_rounded,
+                        size: 16,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -404,7 +445,7 @@ class SessionDetailsSheet extends StatelessWidget {
                         if (edited) nav.pop(true);
                       },
                       icon: const Icon(Icons.edit_rounded, size: 16),
-                      label: const Text('Edit'),
+                      label: Text(l10n.commonEdit),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -412,10 +453,15 @@ class SessionDetailsSheet extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: () =>
                           _confirmDelete(context, sessionsRepository!),
-                      icon: Icon(Icons.delete_outline_rounded,
-                          size: 16, color: colorScheme.error),
-                      label: Text('Delete',
-                          style: TextStyle(color: colorScheme.error)),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: colorScheme.error,
+                      ),
+                      label: Text(
+                        l10n.commonDelete,
+                        style: TextStyle(color: colorScheme.error),
+                      ),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(color: colorScheme.error),
                       ),
@@ -428,7 +474,7 @@ class SessionDetailsSheet extends StatelessWidget {
 
             FilledButton.tonal(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Close'),
+              child: Text(l10n.commonClose),
             ),
           ],
         ),
@@ -442,25 +488,30 @@ class SessionDetailsSheet extends StatelessWidget {
   ) async {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Entry'),
-        content: const Text(
-            'This will permanently delete this manual usage entry. This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete',
-                style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final dlgL10n = AppLocalizations.of(ctx);
+        return AlertDialog(
+          title: Text(dlgL10n.deleteEntryTitle),
+          content: Text(dlgL10n.deleteEntryBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(dlgL10n.commonCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(
+                dlgL10n.commonDelete,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed != true) return;
@@ -469,11 +520,24 @@ class SessionDetailsSheet extends StatelessWidget {
       await repo.deleteManualEntry(item.session.id);
       nav.pop(true);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Entry deleted.')),
+        SnackBar(content: Text(l10n.entryDeleted)),
+      );
+    } on SessionValidationException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            localizeAppError(
+              l10n,
+              e.code,
+              fallbackMessage: l10n.deleteEntryFailed,
+            ),
+          ),
+        ),
       );
     } catch (e) {
+      debugPrint('Delete manual entry failed: $e');
       messenger.showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
+        SnackBar(content: Text(l10n.deleteEntryFailed)),
       );
     }
   }
@@ -500,11 +564,13 @@ class _DetailRow extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 18),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: 8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -553,10 +619,13 @@ class _TimeRow extends StatelessWidget {
           label,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
-        const Spacer(),
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
         ),
       ],
     );
@@ -577,7 +646,10 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 6,
+        vertical: 1,
+      ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(4),

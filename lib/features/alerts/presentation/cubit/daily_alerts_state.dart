@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/app_error_code.dart';
 import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
@@ -11,6 +12,8 @@ class DailyAlertsState extends Equatable {
   final DailyUsageStatus? usageStatus;
   final AlertNotificationPermissionStatus permissionStatus;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
+  final String? errorDetail;
   final String? successMessage;
 
   const DailyAlertsState({
@@ -20,6 +23,8 @@ class DailyAlertsState extends Equatable {
     this.usageStatus,
     this.permissionStatus = AlertNotificationPermissionStatus.unknown,
     this.errorMessage,
+    this.errorCode,
+    this.errorDetail,
     this.successMessage,
   });
 
@@ -30,6 +35,8 @@ class DailyAlertsState extends Equatable {
     DailyUsageStatus? usageStatus,
     AlertNotificationPermissionStatus? permissionStatus,
     String? errorMessage,
+    AppErrorCode? errorCode,
+    String? errorDetail,
     String? successMessage,
     bool clearError = false,
     bool clearSuccess = false,
@@ -41,6 +48,8 @@ class DailyAlertsState extends Equatable {
       usageStatus: usageStatus ?? this.usageStatus,
       permissionStatus: permissionStatus ?? this.permissionStatus,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      errorCode: clearError ? null : (errorCode ?? this.errorCode),
+      errorDetail: clearError ? null : (errorDetail ?? this.errorDetail),
       successMessage:
           clearSuccess ? null : (successMessage ?? this.successMessage),
     );
@@ -54,6 +63,8 @@ class DailyAlertsState extends Equatable {
         usageStatus,
         permissionStatus,
         errorMessage,
+        errorCode,
+        errorDetail,
         successMessage,
       ];
 }

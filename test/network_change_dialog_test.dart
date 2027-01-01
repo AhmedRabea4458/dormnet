@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dormnet_mini/features/sessions/presentation/widgets/confirm_session_network_change.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 
 void main() {
   /// Pumps a button that opens the dialog and returns the completer holding
@@ -17,6 +18,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(

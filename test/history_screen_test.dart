@@ -1,19 +1,36 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dormnet_mini/core/database/app_database.dart';
-import 'package:dormnet_mini/core/services/wifi_traffic_service.dart';
-import 'package:dormnet_mini/core/utils/date_filter.dart';
 import 'package:dormnet_mini/app/pages/history_page.dart';
+import 'package:dormnet_mini/app/service_locator.dart';
+import 'package:dormnet_mini/core/database/app_database.dart';
+import 'package:dormnet_mini/core/utils/date_filter.dart';
+import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local_datasource.dart';
+import 'package:dormnet_mini/features/analytics/data/repositories/analytics_repository_impl.dart';
+import 'package:dormnet_mini/features/analytics/domain/repositories/analytics_repository.dart';
+import 'package:dormnet_mini/features/analytics/presentation/cubit/usage_analysis_cubit.dart';
+import 'package:dormnet_mini/features/analytics/presentation/cubit/usage_overview_cubit.dart';
+import 'package:dormnet_mini/features/monitoring/data/datasources/monitoring_native_data_source.dart';
+import 'package:dormnet_mini/features/monitoring/data/repositories/monitoring_repository_impl.dart';
+import 'package:dormnet_mini/features/monitoring/domain/repositories/monitoring_repository.dart';
+import 'package:dormnet_mini/features/monitoring/presentation/cubit/monitoring_cubit.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_local_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_native_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/repositories/networks_repository.dart';
+import 'package:dormnet_mini/features/networks/presentation/cubit/networks_cubit.dart';
 import 'package:dormnet_mini/features/sessions/data/datasources/sessions_local_datasource.dart';
+import 'package:dormnet_mini/features/sessions/data/datasources/sessions_native_datasource.dart';
+import 'package:dormnet_mini/features/sessions/data/repositories/reassignment_repository.dart';
 import 'package:dormnet_mini/features/sessions/data/repositories/sessions_repository.dart';
+import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
+import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 import 'package:dormnet_mini/main.dart';
+
+import 'support/fake_monitoring_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -22,12 +39,14 @@ void main() {
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
+    final fakeService = FakeMonitoringService();
     networksRepo = NetworksRepository(
       NetworksLocalDataSource(db),
-      NetworksNativeDataSource(WifiTrafficService()),
+      NetworksNativeDataSource(fakeService),
     );
     sessionsRepo = SessionsRepository(
       localDataSource: SessionsLocalDataSource(db),
+      nativeDataSource: SessionsNativeDataSource(fakeService),
     );
   });
 
@@ -37,6 +56,8 @@ void main() {
 
   Widget createHistoryWidget() {
     return MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
       home: HistoryPage(
         networksRepository: networksRepo,
@@ -64,8 +85,8 @@ void main() {
 
       expect(find.byType(SessionCard), findsOneWidget);
       expect(find.text('Dorm WiFi'), findsWidgets);
-      expect(find.text('15.00 MB'), findsOneWidget);
-      expect(find.text('5.00 MB'), findsOneWidget);
+      expect(find.text('Down: 15.00 MB'), findsOneWidget);
+      expect(find.text('Up: 5.00 MB'), findsOneWidget);
       expect(find.text('20.00 MB'), findsOneWidget);
     });
 
@@ -138,8 +159,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('100 B'), findsOneWidget);
-      expect(find.text('200 B'), findsNothing);
+      expect(find.text('Down: 100 B'), findsOneWidget);
+      expect(find.text('Down: 200 B'), findsNothing);
     });
 
     testWidgets('4. Date filter works', (tester) async {
@@ -180,8 +201,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('500 B'), findsOneWidget);
-      expect(find.text('900 B'), findsNothing);
+      expect(find.text('Down: 500 B'), findsOneWidget);
+      expect(find.text('Down: 900 B'), findsNothing);
     });
 
     testWidgets('5. Network and date filters work together', (tester) async {
@@ -241,9 +262,9 @@ void main() {
 
       // Only Net A, Today should remain
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('100 B'), findsOneWidget);
-      expect(find.text('200 B'), findsNothing);
-      expect(find.text('300 B'), findsNothing);
+      expect(find.text('Down: 100 B'), findsOneWidget);
+      expect(find.text('Down: 200 B'), findsNothing);
+      expect(find.text('Down: 300 B'), findsNothing);
     });
 
     test('6. Custom date range validation', () {
@@ -269,8 +290,9 @@ void main() {
       );
 
       final (start, end) = validFilter.toDateRange();
-      expect(start, DateTime(2026, 11, 1, 0, 0, 0));
-      expect(end, DateTime(2026, 11, 10, 23, 59, 59, 999));
+      // Exact Africa/Cairo (EET, UTC+2) bounds for Nov 1–10, 2026.
+      expect(start, DateTime.utc(2026, 10, 31, 22, 0, 0));
+      expect(end, DateTime.utc(2026, 11, 10, 21, 59, 59, 999));
     });
 
     testWidgets('7. Empty state when no sessions exist', (tester) async {
@@ -429,6 +451,66 @@ void main() {
 
     testWidgets('AppShell navigation between Dashboard and History works',
         (tester) async {
+      const channel = MethodChannel('com.dormnet/device');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'isMonitoringServiceRunning':
+            return false;
+          case 'recoverStaleSession':
+            return false;
+          case 'getPendingSessions':
+            return '[]';
+          case 'getWifiState':
+            return <String, dynamic>{'connected': false, 'ssid': null};
+          case 'getActiveSession':
+            return null;
+        }
+        return null;
+      });
+      final fakeService = FakeMonitoringService();
+      final analyticsRepo = AnalyticsRepositoryImpl(
+        dataSource: AnalyticsLocalDataSource(db),
+      );
+      final monitoringRepo = MonitoringRepositoryImpl(
+        dataSource: MonitoringDataSourceImpl(wifiTrafficService: fakeService),
+      );
+      final reassignmentRepo = ReassignmentRepository(
+        localDataSource: SessionsLocalDataSource(db),
+      );
+      getIt.registerSingleton<SessionsRepository>(sessionsRepo);
+      getIt.registerSingleton<NetworksRepository>(networksRepo);
+      getIt.registerSingleton<ReassignmentRepository>(reassignmentRepo);
+      getIt.registerSingleton<AnalyticsRepository>(analyticsRepo);
+      getIt.registerSingleton<MonitoringRepository>(monitoringRepo);
+      getIt.registerFactory<MonitoringCubit>(
+        () => MonitoringCubit(
+          repository: monitoringRepo,
+          sessionsRepository: sessionsRepo,
+        ),
+      );
+      getIt.registerFactory<NetworksCubit>(
+        () => NetworksCubit(repository: networksRepo),
+      );
+      getIt.registerFactory<SessionsCubit>(
+        () => SessionsCubit(
+          sessionsRepository: sessionsRepo,
+          networksRepository: networksRepo,
+          reassignmentRepository: reassignmentRepo,
+        ),
+      );
+      getIt.registerFactory<UsageOverviewCubit>(
+        () => UsageOverviewCubit(repository: analyticsRepo),
+      );
+      getIt.registerFactory<UsageAnalysisCubit>(
+        () => UsageAnalysisCubit(repository: analyticsRepo),
+      );
+      addTearDown(() async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        await getIt.reset();
+      });
+
       await tester.pumpWidget(
         DormNetApp(
           networksRepository: networksRepo,
@@ -438,8 +520,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify on Dashboard
-      expect(find.text('DormNet Mini'), findsOneWidget);
-      expect(find.text('Session network'), findsOneWidget);
+      expect(find.text('NetScope'), findsOneWidget);
+      expect(find.text('Network for next session'), findsOneWidget);
 
       // Tap History in NavigationBar
       await tester.tap(find.byIcon(Icons.history_outlined));
@@ -454,7 +536,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify back on Dashboard
-      expect(find.text('Session network'), findsOneWidget);
+      expect(find.text('Network for next session'), findsOneWidget);
     });
   });
 }

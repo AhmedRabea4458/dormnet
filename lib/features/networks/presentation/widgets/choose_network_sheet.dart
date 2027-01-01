@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 class ChooseNetworkSheet extends StatelessWidget {
   final List<Network> networks;
@@ -11,10 +12,14 @@ class ChooseNetworkSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final chevronIcon = Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_left_rounded
+        : Icons.chevron_right_rounded;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,27 +51,28 @@ class ChooseNetworkSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Choose Network',
-                        style: TextStyle(
+                        l10n.chooseNetworkTitle,
+                        style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'Assign the current Wi-Fi connection to a profile.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        l10n.chooseNetworkSubtitle,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
+                  tooltip: l10n.commonClose,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -85,13 +91,13 @@ class ChooseNetworkSheet extends StatelessWidget {
                         color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'No saved networks yet.',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        l10n.chooseNetworkEmptyTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Add a network profile on the Dashboard to classify sessions.',
+                        l10n.chooseNetworkEmptySubtitle,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
@@ -115,7 +121,8 @@ class ChooseNetworkSheet extends StatelessWidget {
                     final n = networks[i];
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      contentPadding:
+                          const EdgeInsetsDirectional.symmetric(horizontal: 8),
                       leading: const Icon(Icons.wifi_rounded, size: 20),
                       title: Text(
                         n.name,
@@ -123,7 +130,7 @@ class ChooseNetworkSheet extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                      trailing: Icon(chevronIcon, size: 18),
                       onTap: () => Navigator.of(ctx).pop(n),
                     );
                   },
@@ -132,7 +139,7 @@ class ChooseNetworkSheet extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton.tonal(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Keep Unassigned'),
+              child: Text(l10n.keepUnassigned),
             ),
           ],
         ),

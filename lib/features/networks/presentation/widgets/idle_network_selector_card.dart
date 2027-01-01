@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Idle-state card for choosing the network that will label the NEXT session.
-///
-/// Separated from [CurrentSessionCard] so the monitoring card stays focused
-/// on status and metrics. Shown only while monitoring is idle; while a
-/// session is running the active `NetworkAssignmentCard` takes over.
 class IdleNetworkSelectorCard extends StatelessWidget {
   const IdleNetworkSelectorCard({
     super.key,
@@ -26,6 +23,7 @@ class IdleNetworkSelectorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     final validSelection =
         networks.any((n) => n.id == selectedNetworkId) ? selectedNetworkId : null;
 
@@ -33,7 +31,10 @@ class IdleNetworkSelectorCard extends StatelessWidget {
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -42,18 +43,26 @@ class IdleNetworkSelectorCard extends StatelessWidget {
                 Icon(Icons.label_outline_rounded,
                     size: 18, color: colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text(
-                  'Network for next session',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    l10n.nextSessionNetworkTitle,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
                 TextButton.icon(
                   onPressed: isBusy ? null : onAddPressed,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Add Network'),
+                  label: Text(l10n.addNetwork),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding:
+                        const EdgeInsetsDirectional.symmetric(horizontal: 8),
                     textStyle: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -62,7 +71,7 @@ class IdleNetworkSelectorCard extends StatelessWidget {
             const SizedBox(height: 8),
             if (networks.isEmpty)
               Text(
-                'No saved networks. Sessions will start as Unassigned.',
+                l10n.noSavedNetworksUnassigned,
                 style: TextStyle(
                   fontSize: 12,
                   color: colorScheme.onSurfaceVariant,
@@ -72,8 +81,10 @@ class IdleNetworkSelectorCard extends StatelessWidget {
               InputDecorator(
                 decoration: InputDecoration(
                   isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -88,9 +99,9 @@ class IdleNetworkSelectorCard extends StatelessWidget {
                       color: colorScheme.onSurface,
                     ),
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('Unassigned'),
+                        child: Text(l10n.unassigned),
                       ),
                       ...networks.map(
                         (net) => DropdownMenuItem<int?>(
@@ -105,7 +116,7 @@ class IdleNetworkSelectorCard extends StatelessWidget {
               ),
             const SizedBox(height: 6),
             Text(
-              'Labels sessions for reporting. Does not connect device to Wi-Fi.',
+              l10n.labelsNote,
               style: TextStyle(
                 fontSize: 11,
                 color: colorScheme.onSurfaceVariant,
