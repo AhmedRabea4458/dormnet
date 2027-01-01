@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
-import '../../../../core/utils/app_error_code.dart';
-import '../../../../core/utils/localized_errors.dart';
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../features/networks/data/repositories/networks_repository.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
-import '../../../../l10n/generated/app_localizations.dart';
 
 /// Outcome of a successful reassignment, used for the "Undo" snackbar.
 class ReassignResult {
@@ -34,9 +32,10 @@ Future<ReassignResult?> showReassignSheet(
   return showModalBottomSheet<ReassignResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: NetScopeTokens.sheetTopBorderRadius,
     ),
     builder: (ctx) => _ReassignSheet(
       sessionIds: sessionIds,
@@ -70,16 +69,16 @@ class _ReassignSheetState extends State<_ReassignSheet> {
   int? _selectedNetworkId;
   final _nameController = TextEditingController();
   bool _applying = false;
-  AppErrorCode? _errorCode;
-  String? _errorFallback;
+  String? _error;
 
   bool get _isNewNetwork => _selectedNetworkId == _newNetworkValue;
 
   @override
   void initState() {
     super.initState();
-    _selectedNetworkId =
-        widget.networks.isNotEmpty ? widget.networks.first.id : _newNetworkValue;
+    _selectedNetworkId = widget.networks.isNotEmpty
+        ? widget.networks.first.id
+        : _newNetworkValue;
   }
 
   @override
@@ -90,7 +89,6 @@ class _ReassignSheetState extends State<_ReassignSheet> {
 
   Future<void> _apply() async {
     if (_applying) return;
-    final l10n = AppLocalizations.of(context);
 
     var targetId = _selectedNetworkId;
     String? targetName;
@@ -98,10 +96,7 @@ class _ReassignSheetState extends State<_ReassignSheet> {
     if (_isNewNetwork) {
       final name = _nameController.text.trim();
       if (name.isEmpty) {
-        setState(() {
-          _errorCode = null;
-          _errorFallback = l10n.reassignErrorNameRequired;
-        });
+        setState(() => _error = 'Enter a name for the new network.');
         return;
       }
       targetName = name;
@@ -109,10 +104,7 @@ class _ReassignSheetState extends State<_ReassignSheet> {
       final network =
           widget.networks.where((n) => n.id == targetId).firstOrNull;
       if (network == null) {
-        setState(() {
-          _errorCode = null;
-          _errorFallback = l10n.reassignErrorSelectSaved;
-        });
+        setState(() => _error = 'Select a saved network.');
         return;
       }
       targetId = network.id;
@@ -121,8 +113,7 @@ class _ReassignSheetState extends State<_ReassignSheet> {
 
     setState(() {
       _applying = true;
-      _errorCode = null;
-      _errorFallback = null;
+      _error = null;
     });
 
     try {
@@ -147,33 +138,24 @@ class _ReassignSheetState extends State<_ReassignSheet> {
         ),
       );
     } on DuplicateNetworkException {
-      if (!mounted) return;
       setState(() {
         _applying = false;
-        _errorCode = null;
-        _errorFallback = AppLocalizations.of(context).reassignErrorDuplicate;
+        _error = 'A network with this name already exists.';
       });
     } on NetworkValidationException catch (e) {
-      if (!mounted) return;
       setState(() {
         _applying = false;
-        _errorCode = e.code;
-        _errorFallback = e.message;
+        _error = e.message;
       });
     } on ReassignmentException catch (e) {
-      if (!mounted) return;
       setState(() {
         _applying = false;
-        _errorCode = e.code;
-        _errorFallback = e.message;
+        _error = e.message;
       });
     } catch (e) {
-      debugPrint('Reassignment failed: $e');
-      if (!mounted) return;
       setState(() {
         _applying = false;
-        _errorCode = AppErrorCode.reassignFailed;
-        _errorFallback = null;
+        _error = 'Could not reassign: $e';
       });
     }
   }
@@ -181,22 +163,15 @@ class _ReassignSheetState extends State<_ReassignSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
+    final colorScheme = theme.colorScheme;
     final count = widget.sessionIds.length;
-    final errorText = (_errorCode != null || _errorFallback != null)
-        ? localizeAppError(
-            l10n,
-            _errorCode,
-            fallbackMessage: _errorFallback ?? l10n.reassignFailed,
-          )
-        : null;
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          20,
+        padding: EdgeInsets.fromLTRB(
+          NetScopeTokens.pageHorizontalMargin,
           16,
-          20,
+          NetScopeTokens.pageHorizontalMargin,
           16 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: SingleChildScrollView(
@@ -206,13 +181,15 @@ class _ReassignSheetState extends State<_ReassignSheet> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.swap_horiz_rounded, color: Colors.teal),
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      l10n.reassignTitle(count),
-                      style: const TextStyle(
-                        fontSize: 16,
+                      'Reassign $count ${count == 1 ? 'session' : 'sessions'}',
+                      style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -221,16 +198,16 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                     onPressed:
                         _applying ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
-                    tooltip: l10n.commonCancel,
+                    tooltip: 'Cancel',
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                l10n.reassignSubtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.hintColor,
+                'Only the network label changes. Download, upload, total '
+                'usage and timestamps stay exactly as measured.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                   height: 1.35,
                 ),
               ),
@@ -242,16 +219,19 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                     value: n.id,
                     // ignore: deprecated_member_use
                     groupValue: _selectedNetworkId,
-                    dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(n.name, style: const TextStyle(fontSize: 14)),
+                    title: Text(
+                      n.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 14,
+                      ),
+                    ),
                     // ignore: deprecated_member_use
                     onChanged: _applying
                         ? null
                         : (value) => setState(() {
                               _selectedNetworkId = value;
-                              _errorCode = null;
-                              _errorFallback = null;
+                              _error = null;
                             }),
                   ),
                 ),
@@ -260,21 +240,21 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                 value: _newNetworkValue,
                 // ignore: deprecated_member_use
                 groupValue: _selectedNetworkId,
-                dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   widget.networks.isEmpty
-                      ? l10n.reassignCreateNetwork
-                      : l10n.reassignNewNetwork,
-                  style: const TextStyle(fontSize: 14),
+                      ? 'Create a network'
+                      : 'New network…',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 14,
+                  ),
                 ),
                 // ignore: deprecated_member_use
                 onChanged: _applying
                     ? null
                     : (value) => setState(() {
                           _selectedNetworkId = value;
-                          _errorCode = null;
-                          _errorFallback = null;
+                          _error = null;
                         }),
               ),
 
@@ -284,24 +264,21 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                   controller: _nameController,
                   enabled: !_applying,
                   decoration: InputDecoration(
-                    labelText: l10n.reassignNetworkNameLabel,
-                    hintText: l10n.reassignNetworkNameHint,
-                    errorText: errorText,
-                    border: const OutlineInputBorder(),
-                    isDense: true,
+                    labelText: 'Network name',
+                    hintText: 'e.g. Hostel WiFi',
+                    errorText: _error,
                   ),
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _apply(),
                 ),
               ],
 
-              if (!_isNewNetwork && errorText != null) ...[
+              if (!_isNewNetwork && _error != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  errorText,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.error,
+                  _error!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
                   ),
                 ),
               ],
@@ -312,15 +289,17 @@ class _ReassignSheetState extends State<_ReassignSheet> {
                 child: FilledButton.icon(
                   onPressed: _applying ? null : _apply,
                   icon: _applying
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.check_rounded),
-                  label: Text(
-                    _applying ? l10n.reassignApplying : l10n.reassignConfirm,
-                  ),
+                  label:
+                      Text(_applying ? 'Applying…' : 'Confirm reassignment'),
                 ),
               ),
             ],

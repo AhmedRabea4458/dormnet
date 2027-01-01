@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../../core/database/app_database.dart';
-import '../../core/utils/localized_errors.dart';
+import '../../core/theme/netscope_design_system.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_state.dart';
 import '../../features/alerts/presentation/pages/alerts_settings_page.dart';
@@ -19,13 +20,11 @@ import '../../features/networks/presentation/cubit/networks_cubit.dart';
 import '../../features/networks/presentation/cubit/networks_state.dart';
 import '../../features/networks/presentation/widgets/add_network_dialog.dart';
 import '../../features/networks/presentation/widgets/choose_network_sheet.dart';
-import '../../features/networks/presentation/widgets/idle_network_selector_card.dart';
-import '../../features/networks/presentation/widgets/network_assignment_card.dart';
 import '../../features/networks/presentation/widgets/network_confirmation_card.dart';
-import '../../features/sessions/presentation/widgets/confirm_session_network_change.dart';
 import '../../features/sessions/data/repositories/sessions_repository.dart';
-import '../../l10n/generated/app_localizations.dart';
+import '../../features/sessions/presentation/widgets/confirm_session_network_change.dart';
 import '../service_locator.dart';
+import '../settings/app_settings_controller.dart';
 import '../settings/app_settings_scope.dart';
 import 'onboarding_card.dart';
 
@@ -58,6 +57,8 @@ class _DashboardPageState extends State<DashboardPage>
   DailyAlertsCubit? _dailyAlerts;
   StreamSubscription<DailyAlertsState>? _dailyAlertsSubscription;
 
+  ThemeModeController? _themeController;
+
   WifiDetection? _pendingDetection;
   String? _handledSsid;
 
@@ -69,6 +70,10 @@ class _DashboardPageState extends State<DashboardPage>
         : getIt<NetworksCubit>();
     _usageOverview = getIt<UsageOverviewCubit>();
     _monitoring = widget.monitoringCubit ?? getIt<MonitoringCubit>();
+
+    if (getIt.isRegistered<ThemeModeController>()) {
+      _themeController = getIt<ThemeModeController>();
+    }
 
     _monitoringSubscription = _monitoring.stream.listen(_onMonitoringUpdate);
     _networksSubscription = _networks.stream.listen((state) {
@@ -166,9 +171,10 @@ class _DashboardPageState extends State<DashboardPage>
 
   Future<void> _openAddFromNotification(String ssid) async {
     if (!_networks.beginAddDialog()) return;
-    final periodStillCurrent = _monitoring.state.notificationPeriodId == null ||
-        _monitoring.state.activeSession?.connectionPeriodId ==
-            _monitoring.state.notificationPeriodId;
+    final periodStillCurrent =
+        _monitoring.state.notificationPeriodId == null ||
+            _monitoring.state.activeSession?.connectionPeriodId ==
+                _monitoring.state.notificationPeriodId;
     try {
       await _showAddNetworkDialog(
         initialName: ssid.isEmpty ? null : ssid,
@@ -186,7 +192,7 @@ class _DashboardPageState extends State<DashboardPage>
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: NetScopeTokens.sheetTopBorderRadius,
         ),
         builder: (ctx) => ChooseNetworkSheet(
           networks: _networks.state.networks,
@@ -194,9 +200,10 @@ class _DashboardPageState extends State<DashboardPage>
       );
       if (selected == null || !mounted) return;
       if (!_monitoring.state.isMonitoring) return;
-      final periodStillCurrent = _monitoring.state.notificationPeriodId == null ||
-          _monitoring.state.activeSession?.connectionPeriodId ==
-              _monitoring.state.notificationPeriodId;
+      final periodStillCurrent =
+          _monitoring.state.notificationPeriodId == null ||
+              _monitoring.state.activeSession?.connectionPeriodId ==
+                  _monitoring.state.notificationPeriodId;
       if (periodStillCurrent) {
         final applied = await _monitoring.assignNetwork(selected.id);
         if (applied) {
@@ -267,13 +274,12 @@ class _DashboardPageState extends State<DashboardPage>
     }
 
     if (!mounted) return;
-    final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           assigned
-              ? l10n.dashboardNetworkSavedAssigned(created.name)
-              : l10n.dashboardNetworkSaved(created.name),
+              ? 'Network "${created.name}" saved and assigned.'
+              : 'Network "${created.name}" saved.',
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -300,15 +306,14 @@ class _DashboardPageState extends State<DashboardPage>
     }
     if (monitoring.isBusy) return;
 
-    final l10n = AppLocalizations.of(context);
     final selected = newId == null
         ? null
         : _networks.state.networks.where((n) => n.id == newId).firstOrNull;
 
     final confirmed = await confirmSessionNetworkChange(
       context,
-      currentLabel: _activeNetwork?.name ?? l10n.unassigned,
-      nextLabel: selected?.name ?? l10n.unassigned,
+      currentLabel: _activeNetwork?.name ?? 'Unassigned',
+      nextLabel: selected?.name ?? 'Unassigned',
     );
     if (!confirmed || !mounted) return;
 
@@ -317,14 +322,11 @@ class _DashboardPageState extends State<DashboardPage>
       _handledSsid = _monitoring.state.detectedSsid;
       _pendingDetection = null;
       if (mounted) {
-        final currentL10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).removeCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              currentL10n.dashboardNetworkChanged(
-                selected?.name ?? currentL10n.unassigned,
-              ),
+              'Session network changed to ${selected?.name ?? "Unassigned"}.',
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -344,6 +346,7 @@ class _DashboardPageState extends State<DashboardPage>
   }
 
   Future<void> _openAlertsSettings() async {
+    if (_dailyAlerts == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const AlertsSettingsPage(),
@@ -354,42 +357,52 @@ class _DashboardPageState extends State<DashboardPage>
     }
   }
 
+  bool get _hasAlertAttentionIndicator {
+    final alerts = _dailyAlerts?.state;
+    if (alerts == null) return false;
+    final settings = alerts.settings;
+    final status = alerts.usageStatus;
+    if (!settings.enabled || status == null) return false;
+    if (!alerts.permissionStatus.enabled) return true;
+    final pct = status.usagePercentage ?? 0.0;
+    return status.limitReached || pct >= 50.0;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final monitoring = _monitoring.state;
     final overview = _usageOverview.state;
     final isBusy = monitoring.isBusy;
     final detection = _pendingDetection;
-    final l10n = AppLocalizations.of(context);
-    final settingsController = AppSettingsScope.maybeOf(context);
+
+    final selectedNetworkId = monitoring.isMonitoring
+        ? monitoring.activeSession?.networkId
+        : _networks.state.pendingStartNetworkId;
+    final settingsController = AppSettingsScope.maybeOf(context) ??
+        (getIt.isRegistered<AppSettingsController>()
+            ? getIt<AppSettingsController>()
+            : null);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        centerTitle: true,
-        actions: [
-          if (_dailyAlerts != null)
-            IconButton(
-              icon: const Icon(Icons.notifications_outlined),
-              tooltip: l10n.dashboardAlertsTooltip,
-              onPressed: _openAlertsSettings,
-            ),
-        ],
+      appBar: _NetScopeDashboardAppBar(
+        showAlertIndicator: _hasAlertAttentionIndicator,
+        onAlertsPressed: _dailyAlerts != null ? _openAlertsSettings : null,
+        themeController: _themeController,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 24,
-            vertical: 20,
-          ),
+          padding: NetScopeTokens.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (settingsController != null &&
                   !settingsController.onboardingCompleted) ...[
                 OnboardingCard(controller: settingsController),
-                const SizedBox(height: 12),
+                const SizedBox(height: NetScopeTokens.spaceMd),
               ],
+              // ── 1 & 2. Current Session + Session Network Label ──────────
               CurrentSessionCard(
                 status: monitoring.status,
                 isBusy: isBusy,
@@ -399,33 +412,22 @@ class _DashboardPageState extends State<DashboardPage>
                 ssid: monitoring.detectedSsid,
                 assignedNetworkName:
                     monitoring.isMonitoring ? _activeNetwork?.name : null,
-                isUnassigned:
-                    monitoring.isMonitoring &&
+                isUnassigned: monitoring.isMonitoring &&
                     monitoring.activeSession?.networkId == null,
                 activeSession: monitoring.activeSession,
                 elapsed: monitoring.elapsed,
                 measurementAvailable: !monitoring.isMeasurementUnavailable,
+                networks: _networks.state.networks,
+                selectedNetworkId: selectedNetworkId,
+                onNetworkChanged: _handleNetworkSelectionChanged,
+                onAddNetworkPressed:
+                    isBusy ? null : () => _showAddNetworkDialog(),
                 onStart: _startMonitoring,
                 onStop: _stopMonitoring,
               ),
 
-              // Idle-only setup: network classification for the next session.
-              // Kept visible even while Wi-Fi is disconnected — selecting a
-              // network only labels the session, it does not require Wi-Fi.
-              if (!monitoring.isMonitoring) ...[
-                const SizedBox(height: 12),
-                IdleNetworkSelectorCard(
-                  networks: _networks.state.networks,
-                  selectedNetworkId: _networks.state.pendingStartNetworkId,
-                  isBusy: isBusy,
-                  onChanged: (newId) => _networks.selectForStart(newId),
-                  onAddPressed:
-                      isBusy ? null : () => _showAddNetworkDialog(),
-                ),
-              ],
-
               if (detection != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: NetScopeTokens.spaceMd),
                 NetworkConfirmationCard(
                   detection: detection,
                   isBusy: isBusy,
@@ -450,19 +452,18 @@ class _DashboardPageState extends State<DashboardPage>
               ],
 
               if (monitoring.status == MonitoringStatus.error &&
-                  (monitoring.errorCode != null ||
-                      monitoring.errorMessage != null)) ...[
-                const SizedBox(height: 12),
+                  monitoring.errorMessage != null) ...[
+                const SizedBox(height: NetScopeTokens.spaceMd),
                 Container(
                   padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 14,
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(10),
+                    color: colorScheme.errorContainer.withValues(alpha: 0.6),
+                    borderRadius: NetScopeTokens.innerCardBorderRadius,
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.3),
+                      color: colorScheme.error.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Row(
@@ -470,75 +471,30 @@ class _DashboardPageState extends State<DashboardPage>
                       Icon(
                         Icons.error_outline_rounded,
                         size: 20,
-                        color: Theme.of(context).colorScheme.error,
+                        color: colorScheme.error,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          localizeAppError(
-                            l10n,
-                            monitoring.errorCode,
-                            fallbackMessage: monitoring.errorMessage,
-                          ),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onErrorContainer,
-                            fontSize: 13,
+                          monitoring.errorMessage!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onErrorContainer,
                           ),
                         ),
                       ),
                       TextButton(
-                        onPressed: isBusy
-                            ? null
-                            : () => _monitoring.clearError(),
-                        child: Text(l10n.commonDismiss),
+                        onPressed:
+                            isBusy ? null : () => _monitoring.clearError(),
+                        child: const Text('Dismiss'),
                       ),
                     ],
                   ),
                 ),
               ],
 
-              if (monitoring.isMonitoring) ...[
-                const SizedBox(height: 16),
-                NetworkAssignmentCard(
-                  networks: _networks.state.networks,
-                  isActive: true,
-                  isBusy: isBusy,
-                  selectedNetworkId: monitoring.activeSession?.networkId,
-                  onChanged: _handleNetworkSelectionChanged,
-                  onAddPressed: isBusy ? null : () => _showAddNetworkDialog(),
-                ),
-              ],
-
-              const SizedBox(height: 10),
-
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
-                child: Text(
-                  l10n.dashboardMeasureNote,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey,
-                    height: 1.3,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              UsageOverviewCard(
-                overviewData: overview.overviewData,
-                dailyUsage: overview.dailyUsage,
-                filter: overview.filter,
-                isLoading: overview.isLoading,
-                errorMessage: overview.errorMessage,
-                errorCode: overview.errorCode,
-                onFilterChanged: _usageOverview.changeDateFilter,
-                onRetry: () => _usageOverview.load(),
-              ),
-
+              // ── 3. Daily Usage Alert ────────────────────────────────────
               if (_dailyAlerts != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 DailyUsageAlertCard(
                   settings: _dailyAlerts!.state.settings,
                   status: _dailyAlerts!.state.usageStatus,
@@ -547,11 +503,287 @@ class _DashboardPageState extends State<DashboardPage>
                 ),
               ],
 
-              const SizedBox(height: 16),
+              // ── 4. Usage Overview ───────────────────────────────────────
+              const SizedBox(height: 14),
+              UsageOverviewCard(
+                overviewData: overview.overviewData,
+                dailyUsage: overview.dailyUsage,
+                filter: overview.filter,
+                isLoading: overview.isLoading,
+                errorMessage: overview.errorMessage,
+                onFilterChanged: _usageOverview.changeDateFilter,
+                onRetry: () => _usageOverview.load(),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NetScopeDashboardAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final bool showAlertIndicator;
+  final VoidCallback? onAlertsPressed;
+  final ThemeModeController? themeController;
+
+  const _NetScopeDashboardAppBar({
+    required this.showAlertIndicator,
+    required this.onAlertsPressed,
+    required this.themeController,
+  });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+
+    return AppBar(
+      toolbarHeight: 60,
+      centerTitle: false,
+      titleSpacing: NetScopeTokens.pageHorizontalMargin,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(
+          height: 1,
+          thickness: NetScopeTokens.hairlineBorderWidth,
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: colorScheme.primary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.wifi_tethering_rounded,
+              size: 20,
+              color: colorScheme.onPrimary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              'NetScope',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (onAlertsPressed != null)
+          _CircularHeaderIconButton(
+            tooltip: 'Daily Usage Alerts',
+            onPressed: onAlertsPressed,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.notifications_none_rounded,
+                  size: 20,
+                  color: colorScheme.onSurface,
+                ),
+                if (showAlertIndicator)
+                  PositionedDirectional(
+                    top: -1,
+                    end: -1,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: semantic.warning,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: colorScheme.surfaceContainerLow,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (themeController != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              end: NetScopeTokens.spaceSm,
+            ),
+            child: _ThemePreferenceMenuButton(controller: themeController!),
+          )
+        else
+          const SizedBox(width: NetScopeTokens.spaceSm),
+      ],
+    );
+  }
+}
+
+class _CircularHeaderIconButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  const _CircularHeaderIconButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: 22,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: NetScopeTokens.minTouchTarget,
+              minHeight: NetScopeTokens.minTouchTarget,
+            ),
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colorScheme.outlineVariant,
+                    width: NetScopeTokens.hairlineBorderWidth,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemePreferenceMenuButton extends StatelessWidget {
+  final ThemeModeController controller;
+
+  const _ThemePreferenceMenuButton({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    PopupMenuItem<ThemeMode> buildItem(
+      ThemeMode mode,
+      String label,
+      IconData icon,
+    ) {
+      final selected = controller.themeMode == mode;
+      return PopupMenuItem<ThemeMode>(
+        value: mode,
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color:
+                  selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color:
+                      selected ? colorScheme.primary : colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_rounded,
+                size: 18,
+                color: colorScheme.primary,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return PopupMenuButton<ThemeMode>(
+          tooltip: 'Theme appearance',
+          initialValue: controller.themeMode,
+          onSelected: controller.setThemeMode,
+          padding: EdgeInsets.zero,
+          position: PopupMenuPosition.under,
+          itemBuilder: (ctx) => [
+            buildItem(
+              ThemeMode.system,
+              'System default',
+              Icons.brightness_auto_rounded,
+            ),
+            buildItem(
+              ThemeMode.light,
+              'Light',
+              Icons.light_mode_outlined,
+            ),
+            buildItem(
+              ThemeMode.dark,
+              'Dark',
+              Icons.dark_mode_outlined,
+            ),
+          ],
+          child: SizedBox(
+            width: NetScopeTokens.minTouchTarget,
+            height: NetScopeTokens.minTouchTarget,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colorScheme.outlineVariant,
+                    width: NetScopeTokens.hairlineBorderWidth,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.contrast_rounded,
+                  size: 19,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

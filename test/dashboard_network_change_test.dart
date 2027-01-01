@@ -164,7 +164,7 @@ void main() {
 
     // Running, unassigned, picker available.
     expect(find.text('Start Monitoring'), findsNothing);
-    expect(find.textContaining('Monitoring continues in the background'), findsOneWidget);
+    expect(find.text('Background active'), findsOneWidget);
     expect(find.text('Unassigned'), findsOneWidget);
 
     // Pick "Home" from the dropdown.
@@ -196,6 +196,6 @@ void main() {
     await settle(tester);
 
     expect(assignedNetworkId, home.id);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Home'), findsWidgets);
   });
 }

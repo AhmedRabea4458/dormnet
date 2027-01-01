@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/netscope_design_system.dart';
 import '../../core/utils/formatters.dart';
-import '../../core/utils/localized_errors.dart';
 import '../../core/utils/reporting_time.dart';
 import '../../features/analytics/presentation/widgets/usage_analysis_tab.dart';
 import '../../features/networks/data/repositories/networks_repository.dart';
@@ -17,7 +17,6 @@ import '../../features/sessions/presentation/widgets/manual_entry_sheet.dart';
 import '../../features/sessions/presentation/widgets/reassign_sheet.dart';
 import '../../features/sessions/presentation/widgets/session_card.dart';
 import '../../features/sessions/presentation/widgets/session_details_sheet.dart';
-import '../../l10n/generated/app_localizations.dart';
 import '../service_locator.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -43,16 +42,19 @@ class _HistoryPageState extends State<HistoryPage> {
 
   late final SessionsCubit _sessionsCubit;
   StreamSubscription<SessionsState>? _sessionsSubscription;
+  ThemeModeController? _themeController;
 
   @override
   void initState() {
     super.initState();
     _sessionsRepo = widget.sessionsRepository ?? getIt<SessionsRepository>();
     _networksRepo = widget.networksRepository ?? getIt<NetworksRepository>();
-    _reassignmentRepo = widget.reassignmentRepository ??
-        (getIt.isRegistered<ReassignmentRepository>()
-            ? getIt<ReassignmentRepository>()
-            : ReassignmentRepository());
+    _reassignmentRepo =
+        widget.reassignmentRepository ?? getIt<ReassignmentRepository>();
+
+    if (getIt.isRegistered<ThemeModeController>()) {
+      _themeController = getIt<ThemeModeController>();
+    }
 
     _sessionsCubit = (widget.sessionsRepository != null ||
             widget.networksRepository != null ||
@@ -78,9 +80,8 @@ class _HistoryPageState extends State<HistoryPage> {
       networks: networks,
     );
     if (saved && mounted) {
-      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.manualEntrySaved)),
+        const SnackBar(content: Text('Manual entry saved.')),
       );
       await _sessionsCubit.fetch();
     }
@@ -113,38 +114,29 @@ class _HistoryPageState extends State<HistoryPage> {
       _sessionsCubit.clearSelection();
 
       if (!mounted) return;
-      final l10n = AppLocalizations.of(context);
       final messenger = ScaffoldMessenger.of(context);
       messenger.removeCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(l10n.reassignedSnackbar(count, netName)),
+          content: Text(
+            'Reassigned $count session${count > 1 ? 's' : ''} to $netName.',
+          ),
           persist: false,
           duration: const Duration(seconds: 4),
           action: SnackBarAction(
-            label: l10n.undo,
+            label: 'Undo',
             onPressed: () async {
               try {
                 final restored = await _sessionsCubit.undo(opId);
                 if (restored == null || !mounted) return;
-                final undoL10n = AppLocalizations.of(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(undoL10n.reassignmentUndone)),
+                  const SnackBar(content: Text('Reassignment undone.')),
                 );
               } catch (e) {
-                debugPrint('Undo failed: $e');
                 if (!mounted) return;
-                final undoL10n = AppLocalizations.of(context);
-                final msg = e is ReassignmentException
-                    ? localizeAppError(
-                        undoL10n,
-                        e.code,
-                        fallbackMessage: undoL10n.undoFailed,
-                      )
-                    : undoL10n.undoFailed;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(msg)),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('Undo failed: $e')));
               }
             },
           ),
@@ -157,32 +149,70 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final sessionsState = _sessionsCubit.state;
-    final l10n = AppLocalizations.of(context);
 
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(l10n.historyTitle),
-          centerTitle: true,
+          title: const Text('Session History'),
+          centerTitle: false,
+          titleSpacing: NetScopeTokens.pageHorizontalMargin,
           actions: [
-            IconButton(
-              icon: const Icon(Icons.history_rounded),
-              tooltip: l10n.classificationChangesTitle,
+            _HistoryCircularAction(
+              tooltip: 'Classification changes',
+              icon: Icons.history_rounded,
               onPressed: () =>
                   ClassificationChangesSheet.show(context, _reassignmentRepo),
             ),
+            if (_themeController != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: NetScopeTokens.spaceSm,
+                ),
+                child: _HistoryThemeMenuButton(controller: _themeController!),
+              )
+            else
+              const SizedBox(width: NetScopeTokens.spaceSm),
           ],
           bottom: TabBar(
-            tabs: [
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorWeight: 2,
+            dividerColor: colorScheme.outlineVariant,
+            tabs: const [
               Tab(
-                icon: const Icon(Icons.list_alt_rounded),
-                text: l10n.tabSessions,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.list_alt_rounded, size: 17),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Sessions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               Tab(
-                icon: const Icon(Icons.analytics_outlined),
-                text: l10n.tabUsageAnalysis,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bar_chart_rounded, size: 17),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Usage Analysis',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -192,80 +222,88 @@ class _HistoryPageState extends State<HistoryPage> {
           children: [
             // Tab 1: Sessions
             SafeArea(
-              child: RefreshIndicator(
-                onRefresh: _sessionsCubit.fetch,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Filter bar
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        16,
-                        12,
-                        16,
-                        8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      NetScopeTokens.pageHorizontalMargin,
+                      12,
+                      NetScopeTokens.pageHorizontalMargin,
+                      8,
+                    ),
+                    child: HistoryFilterBar(
+                      networks: sessionsState.networks,
+                      selectedNetworkId: sessionsState.selectedNetworkId,
+                      dateFilter: sessionsState.dateFilter,
+                      onNetworkChanged: (newNetId) =>
+                          _sessionsCubit.changeNetworkFilter(newNetId),
+                      onDateFilterChanged: (newFilter) =>
+                          _sessionsCubit.changeDateFilter(newFilter),
+                    ),
+                  ),
+
+                  if (sessionsState.selectedSessionIds.isNotEmpty)
+                    Container(
+                      color: colorScheme.primaryContainer,
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: NetScopeTokens.pageHorizontalMargin,
+                        vertical: 8,
                       ),
-                      child: HistoryFilterBar(
-                        networks: sessionsState.networks,
-                        selectedNetworkId: sessionsState.selectedNetworkId,
-                        dateFilter: sessionsState.dateFilter,
-                        onNetworkChanged: (newNetId) =>
-                            _sessionsCubit.changeNetworkFilter(newNetId),
-                        onDateFilterChanged: (newFilter) =>
-                            _sessionsCubit.changeDateFilter(newFilter),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: NetScopeTokens.spaceSm,
+                        runSpacing: NetScopeTokens.spaceXs,
+                        children: [
+                          Text(
+                            '${sessionsState.selectedSessionIds.length} unassigned selected',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                onPressed: _sessionsCubit.clearSelection,
+                                child: const Text('Clear'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                onPressed: _openReassignSheet,
+                                icon: const Icon(
+                                  Icons.drive_file_move_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Reassign'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
 
-                    // Multi-select banner when unassigned sessions are selected
-                    if (sessionsState.selectedSessionIds.isNotEmpty)
-                      Container(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.selectedUnassignedCount(
-                                  sessionsState.selectedSessionIds.length,
-                                ),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _sessionsCubit.clearSelection,
-                              child: Text(l10n.commonClear),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: _openReassignSheet,
-                              icon: const Icon(
-                                Icons.drive_file_move_outlined,
-                                size: 18,
-                              ),
-                              label: Text(l10n.reassign),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Content Area
-                    Expanded(child: _buildBody(sessionsState, l10n)),
-                  ],
-                ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _sessionsCubit.retry,
+                      child: _buildBody(sessionsState),
+                    ),
+                  ),
+                ],
               ),
             ),
 
             // Tab 2: Usage Analysis
             UsageAnalysisTab(
               networks: sessionsState.networks,
+              refreshToken: Object.hash(
+                sessionsState.sessions.length,
+                sessionsState.sessions.firstOrNull?.session.id,
+                sessionsState.sessions.firstOrNull?.session.totalBytes,
+                sessionsState.sessions.firstOrNull?.session.networkId,
+              ),
             ),
           ],
         ),
@@ -273,42 +311,66 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  Widget _buildBody(SessionsState state, AppLocalizations l10n) {
+  Widget _scrollableCentered(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: child),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(SessionsState state) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (state.errorCode != null || state.errorMessage != null) {
-      final errText = localizeAppError(
-        l10n,
-        state.errorCode,
-        fallbackMessage: state.errorMessage,
-      );
-      return Center(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
+    if (state.errorMessage != null) {
+      return _scrollableCentered(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.error_outline_rounded,
-                size: 48,
-                color: Theme.of(context).colorScheme.error,
+                size: 44,
+                color: colorScheme.error,
               ),
               const SizedBox(height: 12),
               Text(
-                errText,
+                state.errorMessage!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 14,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colorScheme.error,
                 ),
               ),
+              if (state.errorDetail != null &&
+                  state.errorDetail!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  state.errorDetail!,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _sessionsCubit.fetch,
+                onPressed: _sessionsCubit.retry,
                 icon: const Icon(Icons.refresh_rounded),
-                label: Text(l10n.commonRetry),
+                label: const Text('Retry'),
               ),
             ],
           ),
@@ -318,37 +380,38 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (state.sessions.isEmpty) {
       if (state.hasActiveFilter) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
+        return _scrollableCentered(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.filter_alt_off_rounded,
-                  size: 52,
-                  color: Colors.grey.withValues(alpha: 0.6),
+                  size: 48,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  l10n.noSessionsMatch,
+                  'No sessions match your filters',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  l10n.noSessionsMatchHint,
+                  'Try choosing a different network or date range.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.tonalIcon(
                   onPressed: _sessionsCubit.resetFilters,
                   icon: const Icon(Icons.clear_all_rounded),
-                  label: Text(l10n.resetFilters),
+                  label: const Text('Reset Filters'),
                 ),
               ],
             ),
@@ -356,31 +419,32 @@ class _HistoryPageState extends State<HistoryPage> {
         );
       }
 
-      return Center(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 32),
+      return _scrollableCentered(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.history_toggle_off_rounded,
-                size: 56,
-                color: Colors.grey.withValues(alpha: 0.6),
+                size: 52,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
               ),
               const SizedBox(height: 14),
               Text(
-                l10n.noSessionsRecorded,
+                'No sessions recorded yet',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.noSessionsRecordedHint,
+                'Start and stop a session on the Dashboard to see your traffic history here.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -388,16 +452,27 @@ class _HistoryPageState extends State<HistoryPage> {
       );
     }
 
-    return _buildGroupedSessionsList(state, l10n);
+    return _buildGroupedSessionsList(state);
   }
 
-  Widget _buildGroupedSessionsList(
-    SessionsState state,
-    AppLocalizations l10n,
-  ) {
-    final today = ReportingTime.reportingDay(DateTime.now());
-    final yesterday = DateTime(today.year, today.month, today.day - 1);
-    final locale = l10n.localeName;
+  Widget _buildGroupedSessionsList(SessionsState state) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textStyles = context.netScopeTextStyles;
+
+    final nowCairo = ReportingTime.reportingDay(DateTime.now());
+    final yesterdayCairo = DateTime(
+      nowCairo.year,
+      nowCairo.month,
+      nowCairo.day - 1,
+    );
+
+    // Precompute daily totals per group in the visible filtered list.
+    final Map<DateTime, int> dayTotals = {};
+    for (final item in state.sessions) {
+      final day = ReportingTime.reportingDay(item.session.startTime);
+      dayTotals[day] = (dayTotals[day] ?? 0) + item.session.totalBytes;
+    }
 
     final listItems = <Object>[];
     DateTime? lastDate;
@@ -406,48 +481,67 @@ class _HistoryPageState extends State<HistoryPage> {
       final sessionDay = ReportingTime.reportingDay(item.session.startTime);
 
       if (lastDate == null || !lastDate.isAtSameMomentAs(sessionDay)) {
-        String header;
-        if (sessionDay.isAtSameMomentAs(today)) {
-          header = l10n.dateToday;
-        } else if (sessionDay.isAtSameMomentAs(yesterday)) {
-          header = l10n.dateYesterday;
+        final formattedDate = AppFormatters.formatDate(
+          item.session.startTime,
+        );
+        final String title;
+        if (sessionDay.isAtSameMomentAs(nowCairo)) {
+          title = 'Today — $formattedDate';
+        } else if (sessionDay.isAtSameMomentAs(yesterdayCairo)) {
+          title = 'Yesterday — $formattedDate';
         } else {
-          header = AppFormatters.formatCalendarDate(sessionDay, locale: locale);
+          title = formattedDate;
         }
-        listItems.add(header);
+        listItems.add(
+          _DaySectionHeader(
+            title: title,
+            totalBytes: dayTotals[sessionDay] ?? 0,
+          ),
+        );
         lastDate = sessionDay;
       }
       listItems.add(item);
     }
 
     return ListView.builder(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 20),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NetScopeTokens.pageHorizontalMargin,
+        4,
+        NetScopeTokens.pageHorizontalMargin,
+        88,
+      ),
       itemCount: listItems.length,
       itemBuilder: (context, index) {
         final entry = listItems[index];
 
-        if (entry is String) {
+        if (entry is _DaySectionHeader) {
           return Padding(
             padding: EdgeInsetsDirectional.only(
-              top: index == 0 ? 4 : 14,
+              top: index == 0 ? 4 : 12,
               bottom: 8,
               start: 2,
+              end: 2,
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 13,
-                  color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Text(
+                    entry.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: NetScopeTokens.spaceSm),
                 Text(
-                  entry,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                    color: Theme.of(context).colorScheme.primary,
+                  AppFormatters.formatBytes(entry.totalBytes),
+                  style: textStyles.monoSm.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -480,6 +574,169 @@ class _HistoryPageState extends State<HistoryPage> {
               }
             }
           },
+        );
+      },
+    );
+  }
+}
+
+class _DaySectionHeader {
+  final String title;
+  final int totalBytes;
+
+  const _DaySectionHeader({
+    required this.title,
+    required this.totalBytes,
+  });
+}
+
+class _HistoryCircularAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const _HistoryCircularAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 22,
+        child: SizedBox(
+          width: NetScopeTokens.minTouchTarget,
+          height: NetScopeTokens.minTouchTarget,
+          child: Center(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colorScheme.outlineVariant,
+                  width: NetScopeTokens.hairlineBorderWidth,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 19,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryThemeMenuButton extends StatelessWidget {
+  final ThemeModeController controller;
+
+  const _HistoryThemeMenuButton({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    PopupMenuItem<ThemeMode> buildItem(
+      ThemeMode mode,
+      String label,
+      IconData icon,
+    ) {
+      final selected = controller.themeMode == mode;
+      return PopupMenuItem<ThemeMode>(
+        value: mode,
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color:
+                  selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color:
+                      selected ? colorScheme.primary : colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_rounded,
+                size: 18,
+                color: colorScheme.primary,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return PopupMenuButton<ThemeMode>(
+          tooltip: 'Theme appearance',
+          initialValue: controller.themeMode,
+          onSelected: controller.setThemeMode,
+          padding: EdgeInsets.zero,
+          position: PopupMenuPosition.under,
+          itemBuilder: (ctx) => [
+            buildItem(
+              ThemeMode.system,
+              'System default',
+              Icons.brightness_auto_rounded,
+            ),
+            buildItem(
+              ThemeMode.light,
+              'Light',
+              Icons.light_mode_outlined,
+            ),
+            buildItem(
+              ThemeMode.dark,
+              'Dark',
+              Icons.dark_mode_outlined,
+            ),
+          ],
+          child: SizedBox(
+            width: NetScopeTokens.minTouchTarget,
+            height: NetScopeTokens.minTouchTarget,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colorScheme.outlineVariant,
+                    width: NetScopeTokens.hairlineBorderWidth,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.contrast_rounded,
+                  size: 19,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -523,12 +780,11 @@ class _AddManualEntryFabState extends State<_AddManualEntryFab> {
   Widget build(BuildContext context) {
     final onSessionsTab = (_tabController?.index ?? 0) == 0;
     if (!onSessionsTab) return const SizedBox.shrink();
-    final l10n = AppLocalizations.of(context);
     return FloatingActionButton.extended(
       onPressed: widget.onTap,
-      icon: const Icon(Icons.add_rounded),
-      label: Text(l10n.addUsage),
-      tooltip: l10n.addManualUsageTooltip,
+      icon: const Icon(Icons.add_rounded, size: 20),
+      label: const Text('Add Usage'),
+      tooltip: 'Add manual historical usage entry',
     );
   }
 }

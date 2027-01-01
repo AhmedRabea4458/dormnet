@@ -30,7 +30,13 @@ class SessionsState extends Equatable {
 
   final bool isLoading;
   final String? errorMessage;
+
+  /// Optional localized error code matching [errorMessage].
   final AppErrorCode? errorCode;
+
+  /// Optional concise technical detail accompanying [errorMessage] for
+  /// diagnostics on device when a load fails.
+  final String? errorDetail;
 
   /// Unassigned sessions currently selected for a reassignment.
   final Set<int> selectedSessionIds;
@@ -48,6 +54,7 @@ class SessionsState extends Equatable {
     this.isLoading = true,
     this.errorMessage,
     this.errorCode,
+    this.errorDetail,
     this.selectedSessionIds = const {},
     this.isUndoing = false,
   });
@@ -69,6 +76,7 @@ class SessionsState extends Equatable {
     bool? isLoading,
     String? errorMessage,
     AppErrorCode? errorCode,
+    String? errorDetail,
     bool clearErrorMessage = false,
     Set<int>? selectedSessionIds,
     bool? isUndoing,
@@ -85,7 +93,12 @@ class SessionsState extends Equatable {
       errorMessage: clearErrorMessage
           ? null
           : errorMessage ?? this.errorMessage,
-      errorCode: clearErrorMessage ? null : errorCode ?? this.errorCode,
+      errorCode: clearErrorMessage
+          ? null
+          : errorCode ?? this.errorCode,
+      errorDetail: clearErrorMessage
+          ? null
+          : errorDetail ?? this.errorDetail,
       selectedSessionIds: selectedSessionIds ?? this.selectedSessionIds,
       isUndoing: isUndoing ?? this.isUndoing,
     );
@@ -100,6 +113,7 @@ class SessionsState extends Equatable {
     isLoading,
     errorMessage,
     errorCode,
+    errorDetail,
     selectedSessionIds,
     isUndoing,
   ];

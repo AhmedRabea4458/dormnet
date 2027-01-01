@@ -313,6 +313,44 @@ class DeviceChannelHandler(
                 }
             }
 
+            "getThemeMode" -> {
+                try {
+                    val prefs = activity.getSharedPreferences(
+                        TrafficMonitoringService.PREFS_NAME,
+                        Context.MODE_PRIVATE,
+                    )
+                    val stored = prefs.getString(KEY_THEME_MODE, "system")
+                    result.success(if (stored in VALID_THEME_MODES) stored else "system")
+                } catch (_: Exception) {
+                    result.success("system")
+                }
+            }
+
+            "setThemeMode" -> {
+                try {
+                    val mode = call.argument<String>("mode")?.trim()?.lowercase()
+                    if (mode == null || mode !in VALID_THEME_MODES) {
+                        result.error(
+                            "INVALID_THEME_MODE",
+                            "mode must be one of: system, light, dark",
+                            null,
+                        )
+                        return@onMethodCall
+                    }
+                    val committed = activity
+                        .getSharedPreferences(
+                            TrafficMonitoringService.PREFS_NAME,
+                            Context.MODE_PRIVATE,
+                        )
+                        .edit()
+                        .putString(KEY_THEME_MODE, mode)
+                        .commit()
+                    result.success(committed)
+                } catch (e: Exception) {
+                    result.error("THEME_PREF_WRITE_FAILED", e.message, null)
+                }
+            }
+
             else -> result.notImplemented()
         }
     }
@@ -328,12 +366,12 @@ class DeviceChannelHandler(
 
     private fun getWifiTraffic(): Map<String, Any> {
         return when (val reading = TrafficMonitoringService.readWlanTrafficCounter()) {
-            is TrafficMonitoringService.TrafficCounterReading.Available -> mapOf(
+            is TrafficMonitoringService.Companion.TrafficCounterReading.Available -> mapOf(
                 "downloadBytes" to reading.rxBytes,
                 "uploadBytes" to reading.txBytes,
                 "available" to true,
             )
-            is TrafficMonitoringService.TrafficCounterReading.Unavailable -> mapOf(
+            is TrafficMonitoringService.Companion.TrafficCounterReading.Unavailable -> mapOf(
                 "downloadBytes" to 0L,
                 "uploadBytes" to 0L,
                 "available" to false,
@@ -366,5 +404,7 @@ class DeviceChannelHandler(
     companion object {
         private const val CHANNEL = "com.dormnet/device"
         private const val REQUEST_PERMISSIONS = 4711
+        private const val KEY_THEME_MODE = "app_theme_mode"
+        private val VALID_THEME_MODES = setOf("system", "light", "dark")
     }
 }

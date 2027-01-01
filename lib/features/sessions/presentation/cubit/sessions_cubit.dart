@@ -25,11 +25,19 @@ class SessionsCubit extends Cubit<SessionsState> {
   final NetworksRepository _networksRepository;
   final ReassignmentRepository _reassignmentRepository;
   bool _disposed = false;
+  int _fetchVersion = 0;
 
   // ── Loading ────────────────────────────────────────────────────────────────
 
   /// Restores the screen: filter options first, then the first list load.
   Future<void> initialize() async {
+    await _loadNetworks();
+    await fetch();
+  }
+
+  /// Refreshes both network filter options and the session list (used by
+  /// Retry and pull-to-refresh so recovery also restores failed networks).
+  Future<void> retry() async {
     await _loadNetworks();
     await fetch();
   }
@@ -40,8 +48,8 @@ class SessionsCubit extends Cubit<SessionsState> {
     try {
       final networks = await _networksRepository.getAllNetworks();
       if (!_disposed) emit(state.copyWith(networks: networks));
-    } catch (_) {
-      // Keep previous list.
+    } catch (e, st) {
+      debugPrint('Loading networks for history failed: $e\n$st');
     }
   }
 
@@ -53,17 +61,20 @@ class SessionsCubit extends Cubit<SessionsState> {
   Future<void> fetch() async {
     if (_disposed) return;
 
+    final fetchVersion = ++_fetchVersion;
     emit(state.copyWith(isLoading: true, clearErrorMessage: true));
 
     try {
       // Ingest pending native sessions first so completed sessions are visible.
       try {
         await _sessionsRepository.syncPendingSessions();
-      } catch (e) {
-        debugPrint('Syncing pending sessions during fetch failed (non-fatal): $e');
+      } catch (e, st) {
+        debugPrint(
+          'Syncing pending sessions during fetch failed (non-fatal): $e\n$st',
+        );
       }
 
-      if (_disposed) return;
+      if (_disposed || fetchVersion != _fetchVersion) return;
 
       final (startDate, endDate) = state.dateFilter.toDateRange();
       final isUnassigned =
@@ -74,7 +85,7 @@ class SessionsCubit extends Cubit<SessionsState> {
         startDate: startDate,
         endDate: endDate,
       );
-      if (_disposed) return;
+      if (_disposed || fetchVersion != _fetchVersion) return;
 
       // Clean up selections that no longer exist or are no longer Unassigned
       // (business rule: only Unassigned sessions can be reassigned).
@@ -87,19 +98,22 @@ class SessionsCubit extends Cubit<SessionsState> {
         state.copyWith(
           sessions: results,
           isLoading: false,
+          clearErrorMessage: true,
           selectedSessionIds: state.selectedSessionIds
               .where(unassignedIds.contains)
               .toSet(),
         ),
       );
-    } catch (e) {
-      debugPrint('Loading sessions failed: $e');
-      if (_disposed) return;
+    } catch (e, st) {
+      debugPrint('Loading sessions failed: $e\n$st');
+      if (_disposed || fetchVersion != _fetchVersion) return;
+      final detail = '$e'.trim();
       emit(
         state.copyWith(
           isLoading: false,
           errorMessage: 'Failed to load sessions. Pull down to retry.',
           errorCode: AppErrorCode.sessionsLoadFailed,
+          errorDetail: detail.isEmpty ? e.runtimeType.toString() : detail,
         ),
       );
     }

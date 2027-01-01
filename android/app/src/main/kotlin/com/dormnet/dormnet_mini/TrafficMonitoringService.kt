@@ -963,7 +963,7 @@ class TrafficMonitoringService : Service() {
         val capabilities = cm.getNetworkCapabilities(network)
         val isWifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
 
-        val ssid = if (isWifi && capabilities != null) readSsid(capabilities) else null
+        val ssid = if (capabilities != null && isWifi) readSsid(capabilities) else null
         lastWifiConnected = isWifi
         lastDetectedSsid = ssid
         lastKnownSsid = ssid

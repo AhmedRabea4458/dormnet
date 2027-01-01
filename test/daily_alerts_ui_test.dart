@@ -260,6 +260,8 @@ void main() {
       expect(find.text('Notifications disabled'), findsOneWidget);
       expect(find.text('Open Notification Settings'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Open Notification Settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open Notification Settings'));
       await tester.pumpAndSettle();
       expect(notifier.openSettingsCalls, 1);
@@ -292,7 +294,7 @@ void main() {
       await tester.tap(find.text('Daily Usage Alert'));
       await tester.pumpAndSettle();
 
-      expect(find.text("Today's Usage Summary"), findsOneWidget);
+      expect(find.text("Today's Counted Usage"), findsOneWidget);
       expect(find.text('Enable Daily Alerts'), findsOneWidget);
     });
   });
