@@ -45,10 +45,11 @@ class SessionDetailsSheet extends StatelessWidget {
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
     final isUnassigned = s.networkId == null;
+    final isDateOnly = !item.hasExactTimestamps;
     final showTimes = item.hasExactTimestamps && s.durationSeconds > 0;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -177,7 +178,8 @@ class SessionDetailsSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Recovered across an unexpected monitoring interruption. '
-                        'Kept Unassigned because the exact network during the gap cannot be verified.',
+                        'Kept Unassigned and read-only for network reassignment because '
+                        'the exact network during the gap cannot be verified.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.amber.shade900,
@@ -298,7 +300,21 @@ class SessionDetailsSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Column(
                   children: [
-                    if (!showTimes && !item.isManual) ...[
+                    if (isDateOnly) ...[
+                      _TimeRow(
+                        icon: Icons.calendar_today_outlined,
+                        color: Colors.teal,
+                        label: 'Date',
+                        value: AppFormatters.formatDate(s.startTime),
+                      ),
+                      const Divider(height: 16),
+                      _TimeRow(
+                        icon: Icons.access_time_rounded,
+                        color: colorScheme.onSurfaceVariant,
+                        label: 'Time range',
+                        value: 'Time not recorded (Date only)',
+                      ),
+                    ] else if (!showTimes) ...[
                       const _TimeRow(
                         icon: Icons.timer_off_outlined,
                         color: Colors.grey,
@@ -306,8 +322,20 @@ class SessionDetailsSheet extends StatelessWidget {
                         value: 'Unknown duration',
                       ),
                       const Divider(height: 16),
-                    ],
-                    if (showTimes) ...[
+                      _TimeRow(
+                        icon: Icons.calendar_today_outlined,
+                        color: Colors.teal,
+                        label: 'Date',
+                        value: AppFormatters.formatDate(s.startTime),
+                      ),
+                      const Divider(height: 16),
+                      _TimeRow(
+                        icon: Icons.access_time_rounded,
+                        color: colorScheme.onSurfaceVariant,
+                        label: 'Time range',
+                        value: 'Time not recorded',
+                      ),
+                    ] else ...[
                       _TimeRow(
                         icon: Icons.timer_outlined,
                         color: Colors.teal,
@@ -327,20 +355,6 @@ class SessionDetailsSheet extends StatelessWidget {
                         color: Colors.red,
                         label: 'Ended',
                         value: AppFormatters.formatDateTime(s.endTime),
-                      ),
-                    ] else ...[
-                      _TimeRow(
-                        icon: Icons.calendar_today_outlined,
-                        color: Colors.teal,
-                        label: 'Date',
-                        value: AppFormatters.formatDate(s.startTime.toLocal()),
-                      ),
-                      const Divider(height: 16),
-                      _TimeRow(
-                        icon: Icons.access_time_rounded,
-                        color: colorScheme.onSurfaceVariant,
-                        label: 'Time range',
-                        value: 'Not recorded',
                       ),
                     ],
                   ],

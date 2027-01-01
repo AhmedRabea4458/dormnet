@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/service_locator.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
 import '../cubit/daily_alerts_cubit.dart';
@@ -25,6 +26,8 @@ class AlertsSettingsPage extends StatefulWidget {
 
 class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     with WidgetsBindingObserver {
+  static const List<int> _presetLimitsGb = [2, 5, 10];
+
   late final DailyAlertsCubit _cubit;
   late final bool _ownsCubit;
   StreamSubscription<DailyAlertsState>? _subscription;
@@ -53,7 +56,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _cubit.load(referenceTime: widget.referenceTime);
+      _cubit.load(referenceTime: widget.referenceTime, silent: true);
     }
   }
 
@@ -62,11 +65,53 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     _selectedThresholds = settings.thresholds.toSet();
     if (settings.dailyLimitBytes != null && settings.dailyLimitBytes! > 0) {
       final gb = settings.dailyLimitBytes! / DailyUsageAlertSettings.bytesPerGb;
-      _limitController.text = gb.toStringAsFixed(gb % 1 == 0 ? 0 : 2);
+      _limitController.text = _trimTrailingZeros(gb);
     } else {
       _limitController.clear();
     }
     _initializedForm = true;
+  }
+
+  static String _trimTrailingZeros(double value) {
+    if (value == value.roundToDouble()) {
+      return value.toInt().toString();
+    }
+    final fixed = value.toStringAsFixed(2);
+    if (fixed.endsWith('0')) {
+      return fixed.substring(0, fixed.length - 1);
+    }
+    return fixed;
+  }
+
+  /// Parses the live candidate limit in bytes for instant threshold GB previews
+  /// (UX-09). Returns `null` when empty or invalid.
+  int? _previewLimitBytes() {
+    final raw = _limitController.text.trim();
+    if (raw.isEmpty) return null;
+    final parsed = double.tryParse(raw);
+    if (parsed == null) return null;
+    try {
+      return DailyUsageAlertSettings.gbToBytes(parsed);
+    } on AlertSettingsValidationException {
+      return null;
+    }
+  }
+
+  static String _formatThresholdAmount(int limitBytes, int thresholdPercent) {
+    final thresholdBytes =
+        ((limitBytes.toDouble() * thresholdPercent) / 100.0).round();
+    final gb = thresholdBytes / DailyUsageAlertSettings.bytesPerGb;
+    if (gb >= 0.1) {
+      return '${_trimTrailingZeros(gb)} GB';
+    }
+    return AppFormatters.formatBytes(thresholdBytes);
+  }
+
+  void _selectPresetGb(int gb) {
+    setState(() {
+      _limitController.text = gb.toString();
+      _localValidationError = null;
+    });
   }
 
   @override
@@ -109,7 +154,8 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
 
     if (_enabled && limitBytes == null) {
       setState(() {
-        _localValidationError = 'Enter a positive daily limit in GB to enable alerts.';
+        _localValidationError =
+            'Enter a positive daily limit in GB to enable alerts.';
       });
       return;
     }
@@ -140,6 +186,8 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
     final state = _cubit.state;
     final colorScheme = Theme.of(context).colorScheme;
     final errorText = _localValidationError ?? state.errorMessage;
+    final previewLimitBytes = _previewLimitBytes();
+    final activePresetGb = _matchedPresetGb(previewLimitBytes);
 
     return Scaffold(
       appBar: AppBar(
@@ -157,6 +205,8 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                     _buildSummaryCard(context, state),
                     const SizedBox(height: 16),
                     _buildPermissionCard(context, state),
+                    const SizedBox(height: 12),
+                    _buildTimingDisclosureCard(context),
                     const SizedBox(height: 16),
                     Card(
                       elevation: 1,
@@ -175,7 +225,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                                 style: TextStyle(fontWeight: FontWeight.w600),
                               ),
                               subtitle: const Text(
-                                'One global limit across all networks (Africa/Cairo day)',
+                                'One global limit across all networks (Africa/Cairo reporting day)',
                               ),
                               value: _enabled,
                               onChanged: state.isSaving
@@ -195,12 +245,41 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                                   const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
+                              onChanged: (_) {
+                                setState(() {
+                                  _localValidationError = null;
+                                });
+                              },
                               decoration: const InputDecoration(
                                 labelText: 'Daily limit (GB)',
-                                hintText: 'e.g. 2 or 1.5',
+                                hintText: 'e.g. 2, 5, or 1.5',
                                 suffixText: 'GB',
                                 border: OutlineInputBorder(),
                               ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'Quick presets:',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                for (final presetGb in _presetLimitsGb)
+                                  ChoiceChip(
+                                    label: Text('$presetGb GB'),
+                                    selected: activePresetGb == presetGb,
+                                    onSelected: state.isSaving
+                                        ? null
+                                        : (_) => _selectPresetGb(presetGb),
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: 16),
                             const Text(
@@ -214,7 +293,8 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: DailyUsageAlertSettings.defaultThresholds
+                              children: DailyUsageAlertSettings
+                                  .defaultThresholds
                                   .map((threshold) {
                                 final selected =
                                     _selectedThresholds.contains(threshold);
@@ -238,8 +318,14 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                               }).toList(),
                             ),
                             const SizedBox(height: 12),
+                            _buildThresholdPreviewList(
+                              context: context,
+                              state: state,
+                              previewLimitBytes: previewLimitBytes,
+                            ),
+                            const SizedBox(height: 10),
                             Text(
-                              'Counts Measured + Recovered usage only. Manual entries are excluded.',
+                              'Each enabled threshold sends at most one alert per Africa/Cairo reporting day.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: colorScheme.onSurfaceVariant,
@@ -269,7 +355,9 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                               child: FilledButton(
                                 onPressed: state.isSaving ? null : _onSave,
                                 child: Text(
-                                  state.isSaving ? 'Saving...' : 'Save Settings',
+                                  state.isSaving
+                                      ? 'Saving...'
+                                      : 'Save Settings',
                                 ),
                               ),
                             ),
@@ -281,6 +369,155 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 ),
               ),
       ),
+    );
+  }
+
+  int? _matchedPresetGb(int? limitBytes) {
+    if (limitBytes == null) return null;
+    for (final gb in _presetLimitsGb) {
+      if (limitBytes == gb * DailyUsageAlertSettings.bytesPerGb) {
+        return gb;
+      }
+    }
+    return null;
+  }
+
+  Widget _buildThresholdPreviewList({
+    required BuildContext context,
+    required DailyAlertsState state,
+    required int? previewLimitBytes,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final enabledSorted = _selectedThresholds.toList()..sort();
+
+    if (enabledSorted.isEmpty) {
+      return Text(
+        'Select at least one threshold above to preview alert levels.',
+        style: TextStyle(
+          fontSize: 12,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    if (previewLimitBytes == null) {
+      return Text(
+        'Enter a daily limit in GB to preview the exact GB amount for each threshold.',
+        style: TextStyle(
+          fontSize: 12,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    final status = state.usageStatus;
+    final usedBytes =
+        (status != null && !status.isUnavailable) ? status.usedBytes : null;
+    final limitBig = BigInt.from(previewLimitBytes);
+    final usedBig = usedBytes != null ? BigInt.from(usedBytes) : null;
+    final hundred = BigInt.from(100);
+
+    int? nextThreshold;
+    if (usedBig != null) {
+      for (final t in enabledSorted) {
+        final reached = usedBig * hundred >= BigInt.from(t) * limitBig;
+        if (!reached) {
+          nextThreshold = t;
+          break;
+        }
+      }
+    }
+
+    final limitMatchesSaved =
+        previewLimitBytes == state.settings.dailyLimitBytes;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < enabledSorted.length; i++) ...[
+            if (i > 0) const Divider(height: 12),
+            _buildThresholdPreviewRow(
+              context: context,
+              threshold: enabledSorted[i],
+              amountLabel:
+                  _formatThresholdAmount(previewLimitBytes, enabledSorted[i]),
+              usedBig: usedBig,
+              limitBig: limitBig,
+              nextThreshold: nextThreshold,
+              deliveredAt: limitMatchesSaved
+                  ? state.deliveredThresholdTimes[enabledSorted[i]]
+                  : null,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildThresholdPreviewRow({
+    required BuildContext context,
+    required int threshold,
+    required String amountLabel,
+    required BigInt? usedBig,
+    required BigInt limitBig,
+    required int? nextThreshold,
+    required DateTime? deliveredAt,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final String statusText;
+    final Color statusColor;
+
+    if (usedBig == null) {
+      statusText = 'Usage unavailable';
+      statusColor = Colors.amber.shade800;
+    } else if (usedBig * BigInt.from(100) >=
+        BigInt.from(threshold) * limitBig) {
+      statusText = deliveredAt != null
+          ? 'Reached today • Notified ${AppFormatters.formatTime(deliveredAt)}'
+          : 'Reached today';
+      statusColor =
+          threshold >= 100 ? colorScheme.error : Colors.green.shade700;
+    } else if (threshold == nextThreshold) {
+      statusText = 'Next';
+      statusColor = colorScheme.primary;
+    } else {
+      statusText = 'Not reached';
+      statusColor = colorScheme.onSurfaceVariant;
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$threshold% = $amountLabel',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: statusColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: statusColor,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -311,7 +548,8 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
 
       headline = '$used / $limit';
       if (status.limitReached) {
-        detail = 'Limit reached (${pct.toStringAsFixed(0)}%) • $remaining remaining';
+        detail =
+            'Limit reached (${pct.toStringAsFixed(0)}%) • $remaining remaining';
         accent = colorScheme.error;
       } else {
         detail = '${pct.toStringAsFixed(0)}% used • $remaining remaining';
@@ -328,7 +566,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Today's Usage Summary",
+              "Today's Counted Usage",
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -364,12 +602,20 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 ),
               ),
             ],
+            const SizedBox(height: 10),
+            Text(
+              'Counted toward alerts: Measured + Recovered Wi-Fi usage. Manual entries are excluded.',
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             if (status != null &&
                 status.state != DailyUsageStatusState.unavailable &&
                 (status.recoveredBytes ?? 0) > 0) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
-                'Includes ${AppFormatters.formatBytes(status.measuredBytes ?? 0)} measured '
+                'Breakdown today: ${AppFormatters.formatBytes(status.measuredBytes ?? 0)} measured '
                 'and ${AppFormatters.formatBytes(status.recoveredBytes ?? 0)} recovered.',
                 style: TextStyle(
                   fontSize: 11.5,
@@ -386,29 +632,49 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
   Widget _buildPermissionCard(BuildContext context, DailyAlertsState state) {
     final colorScheme = Theme.of(context).colorScheme;
     final perm = state.permissionStatus;
+    final readiness = perm.readiness;
 
-    if (perm.enabled) {
+    if (readiness == NotificationReadiness.allowed) {
       return Card(
         elevation: 0,
         color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         child: const ListTile(
-          leading: Icon(Icons.notifications_active_outlined, color: Colors.green),
-          title: Text('Notifications enabled'),
-          subtitle: Text('Daily usage alerts can be delivered on this device.'),
+          leading:
+              Icon(Icons.notifications_active_outlined, color: Colors.green),
+          title: Text('Notifications allowed'),
+          subtitle: Text(
+            'Needed to send local alerts when counted usage reaches your thresholds.',
+          ),
         ),
       );
     }
 
-    final message = switch (perm.reason) {
-      'permission_denied' =>
-        'Notification permission is denied. Enable it in Android settings to receive alerts.',
-      'notifications_disabled' =>
-        'App notifications are turned off in Android system settings.',
-      'channel_disabled' =>
-        'The Daily Usage Alerts channel is disabled in Android system settings.',
-      _ =>
-        'Notification permission status could not be verified on this platform.',
+    final (String title, String message) = switch (readiness) {
+      NotificationReadiness.notRequested => (
+          'Notifications not turned on yet',
+          'Notification permission has not been requested yet. Notifications are needed to alert you when today’s counted Wi-Fi usage reaches your thresholds.',
+        ),
+      NotificationReadiness.denied => (
+          'Notification permission denied',
+          'Allow notifications so NetScope can send local alerts when counted Wi-Fi usage crosses your thresholds.',
+        ),
+      NotificationReadiness.permanentlyDenied => (
+          'Notifications blocked in settings',
+          'Notification permission is blocked for NetScope. Enable notifications in Android settings to receive daily limit alerts.',
+        ),
+      NotificationReadiness.notificationsDisabled => (
+          'Notifications turned off in Android settings',
+          'App notifications are turned off in Android system settings. Turn them on to receive daily limit alerts.',
+        ),
+      NotificationReadiness.channelDisabled => (
+          'Daily Usage Alerts channel turned off',
+          'The Daily Usage Alerts notification channel is turned off in Android settings. Re-enable it to receive threshold alerts.',
+        ),
+      NotificationReadiness.unknown || NotificationReadiness.allowed => (
+          'Notification readiness unavailable',
+          'Notification permission status could not be verified on this platform.',
+        ),
     };
 
     return Card(
@@ -430,7 +696,7 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Notifications disabled',
+                    title,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.amber.shade900,
@@ -445,13 +711,72 @@ class _AlertsSettingsPageState extends State<AlertsSettingsPage>
               style: TextStyle(fontSize: 12.5, color: Colors.amber.shade900),
             ),
             const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => _cubit.openNotificationSettings(),
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: const Text('Open Notification Settings'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (perm.canRequestInApp)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _cubit.requestNotificationPermission(
+                      referenceTime: widget.referenceTime,
+                    ),
+                    icon: const Icon(Icons.notifications_outlined, size: 18),
+                    label: const Text('Turn on Notifications'),
+                  ),
+                if (perm.requiresSystemSettings ||
+                    readiness == NotificationReadiness.denied)
+                  TextButton.icon(
+                    onPressed: () => _cubit.openNotificationSettings(
+                      openChannel:
+                          readiness == NotificationReadiness.channelDisabled,
+                    ),
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    label: Text(
+                      readiness == NotificationReadiness.channelDisabled
+                          ? 'Open Channel Settings'
+                          : 'Open Notification Settings',
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTimingDisclosureCard(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Alerts are evaluated when NetScope opens, resumes, or synchronizes usage. '
+              'If Android stops the app in the background, an alert cannot be sent until NetScope runs again.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

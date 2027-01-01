@@ -25,6 +25,7 @@ class SessionCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final s = item.session;
     final duration = Duration(seconds: s.durationSeconds);
+    final isDateOnly = !item.hasExactTimestamps;
     final startTimeStr = AppFormatters.formatTime(s.startTime);
     final endTimeStr = AppFormatters.formatTime(s.endTime);
     final isUnassigned = s.networkId == null;
@@ -114,7 +115,7 @@ class SessionCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // Duration pill
+                  // Duration pill (or Date only indicator when timestamps were not recorded)
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -125,16 +126,20 @@ class SessionCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.timer_outlined,
+                        Icon(
+                          isDateOnly
+                              ? Icons.event_note_outlined
+                              : Icons.timer_outlined,
                           size: 12,
                           color: Colors.teal,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          (s.durationSeconds == 0 && !item.isManual)
-                              ? 'Unknown'
-                              : AppFormatters.formatDuration(duration),
+                          isDateOnly
+                              ? 'Date only'
+                              : (s.durationSeconds == 0 && !item.isManual)
+                                  ? 'Unknown'
+                                  : AppFormatters.formatDuration(duration),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -175,9 +180,11 @@ class SessionCard extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  // Time range (e.g., 10:15 AM – 11:30 AM)
+                  // Time range (or honest date-only notice when no times were recorded)
                   Text(
-                    '$startTimeStr – $endTimeStr',
+                    isDateOnly
+                        ? 'Time not recorded'
+                        : '$startTimeStr – $endTimeStr',
                     style: TextStyle(
                       fontSize: 12,
                       color: colorScheme.onSurfaceVariant,

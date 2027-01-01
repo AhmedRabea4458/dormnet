@@ -47,9 +47,23 @@ class AppFormatters {
   /// Format date only in `Africa/Cairo` reporting time (Decision D-08).
   static String formatDate(DateTime dt) {
     final cairo = ReportingTime.toCairoWallTime(dt);
-    final month = _monthName(cairo.month);
-    final day = cairo.day.toString().padLeft(2, '0');
-    final year = cairo.year;
+    return _formatYmd(cairo.year, cairo.month, cairo.day);
+  }
+
+  /// Format an already-resolved calendar date (`year, month, day`, such as a
+  /// [ReportingTime.reportingDay] bucket or a calendar date picker value)
+  /// without applying an additional timezone conversion.
+  static String formatCalendarDate(DateTime calendarDate) {
+    return _formatYmd(
+      calendarDate.year,
+      calendarDate.month,
+      calendarDate.day,
+    );
+  }
+
+  static String _formatYmd(int year, int monthNum, int dayNum) {
+    final month = _monthName(monthNum);
+    final day = dayNum.toString().padLeft(2, '0');
     return '$month $day, $year';
   }
 

@@ -33,6 +33,72 @@ class SavedNetworkRef {
   const SavedNetworkRef({required this.id, required this.name});
 }
 
+/// Normalized Android location / SSID-readiness state (UX-07).
+enum SsidPermissionReadiness {
+  allowed,
+  notRequested,
+  denied,
+  permanentlyDenied,
+  locationServicesDisabled,
+  unknown,
+}
+
+/// Permission and system-location readiness for reading the connected Wi-Fi SSID.
+class LocationPermissionStatus {
+  final bool granted;
+  final bool canReadSsid;
+  final String status;
+
+  const LocationPermissionStatus({
+    required this.granted,
+    required this.canReadSsid,
+    required this.status,
+  });
+
+  static const unknown = LocationPermissionStatus(
+    granted: false,
+    canReadSsid: false,
+    status: 'unknown',
+  );
+
+  static const allowed = LocationPermissionStatus(
+    granted: true,
+    canReadSsid: true,
+    status: 'allowed',
+  );
+
+  SsidPermissionReadiness get readiness => switch (status) {
+        'allowed' => SsidPermissionReadiness.allowed,
+        'not_requested' => SsidPermissionReadiness.notRequested,
+        'denied' => SsidPermissionReadiness.denied,
+        'permanently_denied' => SsidPermissionReadiness.permanentlyDenied,
+        'location_services_disabled' =>
+          SsidPermissionReadiness.locationServicesDisabled,
+        _ => canReadSsid
+            ? SsidPermissionReadiness.allowed
+            : SsidPermissionReadiness.unknown,
+      };
+
+  bool get canRequestInApp =>
+      readiness == SsidPermissionReadiness.notRequested ||
+      readiness == SsidPermissionReadiness.denied;
+
+  bool get requiresSystemSettings =>
+      readiness == SsidPermissionReadiness.permanentlyDenied ||
+      readiness == SsidPermissionReadiness.locationServicesDisabled;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LocationPermissionStatus &&
+          other.granted == granted &&
+          other.canReadSsid == canReadSsid &&
+          other.status == status;
+
+  @override
+  int get hashCode => Object.hash(granted, canReadSsid, status);
+}
+
 class WifiTrafficService {
   static const _channel = MethodChannel('com.dormnet/device');
 
@@ -158,12 +224,61 @@ class WifiTrafficService {
 
   /// Requests the runtime permissions the monitoring notification needs.
   ///
-  /// Android 13+ requires POST_NOTIFICATIONS for the classification prompt;
-  /// reading the SSID requires location permission. Returns true when the
-  /// permissions were already granted, false when Android asked the user.
+  /// Requests location permission for SSID reading when eligible without
+  /// touching notification permission (UX-04 / UX-07).
   Future<bool> ensurePermissions() async {
     final result = await _channel.invokeMethod<bool>('ensurePermissions');
     return result ?? false;
+  }
+
+  /// Inspects Android location permission and device location readiness for
+  /// reading the connected Wi-Fi network name without prompting (UX-07).
+  Future<LocationPermissionStatus> getLocationPermissionStatus() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'getLocationPermissionStatus',
+      );
+      if (result == null) return LocationPermissionStatus.unknown;
+      return LocationPermissionStatus(
+        granted: result['granted'] as bool? ?? false,
+        canReadSsid: result['canReadSsid'] as bool? ?? false,
+        status: result['status'] as String? ?? 'unknown',
+      );
+    } catch (_) {
+      return LocationPermissionStatus.unknown;
+    }
+  }
+
+  /// Requests `ACCESS_FINE_LOCATION` in context so Android can expose the
+  /// connected Wi-Fi SSID (UX-07).
+  Future<LocationPermissionStatus> requestLocationPermission() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'requestLocationPermission',
+      );
+      if (result == null) return getLocationPermissionStatus();
+      return LocationPermissionStatus(
+        granted: result['granted'] as bool? ?? false,
+        canReadSsid: result['canReadSsid'] as bool? ?? false,
+        status: result['status'] as String? ?? 'unknown',
+      );
+    } catch (_) {
+      return getLocationPermissionStatus();
+    }
+  }
+
+  /// Opens either Android app details settings or device Location settings
+  /// so the user can restore Wi-Fi network-name access (UX-07).
+  Future<bool> openLocationSettings({bool locationServices = false}) async {
+    try {
+      final opened = await _channel.invokeMethod<bool>(
+        'openLocationSettings',
+        {'mode': locationServices ? 'location_services' : 'app_details'},
+      );
+      return opened ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Mirrors the saved networks to native storage so the classification

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/reporting_time.dart';
 import '../../../../core/widgets/usage_bar_chart.dart';
 import '../../domain/entities/usage_data.dart';
 
@@ -56,8 +57,8 @@ class UsageOverviewCard extends StatelessWidget {
     final (start, end) = filter.toDateRange();
     if (start == null || end == null) return dailyUsage;
 
-    final startDay = DateTime(start.year, start.month, start.day);
-    final endDay = DateTime(end.year, end.month, end.day);
+    final startDay = ReportingTime.reportingDay(start);
+    final endDay = ReportingTime.reportingDay(end);
     final dayCount = endDay.difference(startDay).inDays + 1;
     if (dayCount <= 0 || dayCount > 62) return dailyUsage;
 
@@ -152,13 +153,13 @@ class UsageOverviewCard extends StatelessWidget {
               ],
             ),
 
-            // Scope disclaimer
+            // Scope disclaimer (PD-02 / UX-03)
             const SizedBox(height: 2),
             Text(
-              'Completed sessions only • excludes live session',
+              'Recorded usage (includes manual entries) • excludes live session',
               style: TextStyle(
                 fontSize: 11.5,
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
               ),
             ),
 
@@ -244,7 +245,7 @@ class UsageOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'No completed sessions in this period',
+                      'No recorded usage in this period',
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -253,7 +254,7 @@ class UsageOverviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Sessions appear here after monitoring stops or Wi-Fi rotates.',
+                      'Completed monitoring sessions and manual entries appear here.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -293,10 +294,10 @@ class UsageOverviewCard extends StatelessWidget {
 
               const SizedBox(height: 4),
               Text(
-                'All sessions · all networks',
+                'All recorded usage (measured, recovered & manual) · all networks',
                 style: TextStyle(
                   fontSize: 10,
-                  color: colorScheme.onSurface.withValues(alpha: 0.5),
+                  color: colorScheme.onSurface.withValues(alpha: 0.55),
                 ),
               ),
             ],

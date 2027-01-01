@@ -18,11 +18,18 @@ class UsageOverviewCubit extends Cubit<UsageOverviewState> {
 
   final AnalyticsRepository _repository;
   bool _disposed = false;
+  bool _hasLoadedOnce = false;
 
   /// Re-runs the current period against the repository.
-  Future<void> load() async {
+  ///
+  /// When [silent] is true and data has already loaded without error, retains
+  /// existing figures on screen without showing a blanking loading spinner
+  /// (UX-06).
+  Future<void> load({bool silent = false}) async {
     if (_disposed) return;
-    emit(state.copyWith(isLoading: true, clearError: true));
+    if (!silent || !_hasLoadedOnce || state.errorMessage != null) {
+      emit(state.copyWith(isLoading: true, clearError: true));
+    }
     try {
       final (start, end) = state.filter.toDateRange();
       final overview = await _repository.getUsageOverview(
@@ -34,6 +41,7 @@ class UsageOverviewCubit extends Cubit<UsageOverviewState> {
         endDate: end,
       );
       if (_disposed) return;
+      _hasLoadedOnce = true;
       emit(
         state.copyWith(
           overviewData: overview,

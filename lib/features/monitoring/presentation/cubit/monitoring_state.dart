@@ -22,6 +22,7 @@ class MonitoringState extends Equatable {
   final TrafficSnapshot? snapshot;
   final ActiveSessionState? activeSession;
   final WifiStateSnapshot wifiState;
+  final LocationPermissionStatus locationPermission;
 
   /// Time elapsed since the active checkpoint started. Maintained by the
   /// cubit's 1-second tick from the session start time.
@@ -42,6 +43,7 @@ class MonitoringState extends Equatable {
     this.snapshot,
     this.activeSession,
     this.wifiState = const WifiStateSnapshot(connected: false),
+    this.locationPermission = LocationPermissionStatus.unknown,
     this.elapsed = Duration.zero,
     this.errorMessage,
     this.pendingAddNetworkSsid,
@@ -72,6 +74,7 @@ class MonitoringState extends Equatable {
     TrafficSnapshot? snapshot,
     ActiveSessionState? activeSession,
     WifiStateSnapshot? wifiState,
+    LocationPermissionStatus? locationPermission,
     Duration? elapsed,
     String? errorMessage,
     String? pendingAddNetworkSsid,
@@ -94,6 +97,7 @@ class MonitoringState extends Equatable {
       activeSession:
           clearActiveSession ? null : activeSession ?? this.activeSession,
       wifiState: wifiState ?? this.wifiState,
+      locationPermission: locationPermission ?? this.locationPermission,
       elapsed: elapsed ?? this.elapsed,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       pendingAddNetworkSsid: clearPendingAddNetworkSsid
@@ -118,6 +122,7 @@ class MonitoringState extends Equatable {
         snapshot,
         activeSession,
         wifiState,
+        locationPermission,
         elapsed,
         errorMessage,
         pendingAddNetworkSsid,

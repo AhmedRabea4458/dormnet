@@ -10,6 +10,10 @@ class DailyAlertsState extends Equatable {
   final DailyUsageAlertSettings settings;
   final DailyUsageStatus? usageStatus;
   final AlertNotificationPermissionStatus permissionStatus;
+
+  /// Actual delivery timestamps for thresholds notified during today's
+  /// `Africa/Cairo` reporting day (from `DailyAlertDeliveries`).
+  final Map<int, DateTime> deliveredThresholdTimes;
   final String? errorMessage;
   final String? successMessage;
 
@@ -19,6 +23,7 @@ class DailyAlertsState extends Equatable {
     this.settings = DailyUsageAlertSettings.defaults,
     this.usageStatus,
     this.permissionStatus = AlertNotificationPermissionStatus.unknown,
+    this.deliveredThresholdTimes = const {},
     this.errorMessage,
     this.successMessage,
   });
@@ -29,6 +34,7 @@ class DailyAlertsState extends Equatable {
     DailyUsageAlertSettings? settings,
     DailyUsageStatus? usageStatus,
     AlertNotificationPermissionStatus? permissionStatus,
+    Map<int, DateTime>? deliveredThresholdTimes,
     String? errorMessage,
     String? successMessage,
     bool clearError = false,
@@ -40,6 +46,8 @@ class DailyAlertsState extends Equatable {
       settings: settings ?? this.settings,
       usageStatus: usageStatus ?? this.usageStatus,
       permissionStatus: permissionStatus ?? this.permissionStatus,
+      deliveredThresholdTimes:
+          deliveredThresholdTimes ?? this.deliveredThresholdTimes,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       successMessage:
           clearSuccess ? null : (successMessage ?? this.successMessage),
@@ -53,6 +61,7 @@ class DailyAlertsState extends Equatable {
         settings,
         usageStatus,
         permissionStatus,
+        deliveredThresholdTimes,
         errorMessage,
         successMessage,
       ];

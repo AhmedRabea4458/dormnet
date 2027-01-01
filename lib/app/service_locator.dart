@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import '../core/database/app_database.dart';
+import '../core/services/usage_sync_coordinator.dart';
 import '../core/services/wifi_traffic_service.dart';
 import '../features/alerts/data/datasources/alert_delivery_local_datasource.dart';
 import '../features/alerts/data/datasources/alert_settings_local_datasource.dart';
@@ -111,6 +112,12 @@ void configureDependencies() {
       notifier: getIt<DailyUsageAlertNotifier>(),
     ),
   );
+  getIt.registerLazySingleton<UsageSyncCoordinator>(
+    () => UsageSyncCoordinator(
+      sessionsRepository: getIt<SessionsRepository>(),
+      alertEngine: getIt<DailyUsageAlertEngine>(),
+    ),
+  );
   getIt.registerLazySingleton<NetworksRepository>(
     () => NetworksRepository(
       getIt<NetworksLocalDataSource>(),
@@ -124,6 +131,7 @@ void configureDependencies() {
       repository: getIt(),
       sessionsRepository: getIt(),
       alertEngine: getIt<DailyUsageAlertEngine>(),
+      syncCoordinator: getIt<UsageSyncCoordinator>(),
     ),
   );
   getIt.registerFactory<NetworksCubit>(
@@ -134,6 +142,8 @@ void configureDependencies() {
       sessionsRepository: getIt(),
       networksRepository: getIt(),
       reassignmentRepository: getIt(),
+      alertEngine: getIt<DailyUsageAlertEngine>(),
+      syncCoordinator: getIt<UsageSyncCoordinator>(),
     ),
   );
   getIt.registerFactory<UsageOverviewCubit>(
@@ -147,6 +157,8 @@ void configureDependencies() {
       settingsRepository: getIt<AlertSettingsRepository>(),
       calculator: getIt<DailyUsageCalculator>(),
       notifier: getIt<DailyUsageAlertNotifier>(),
+      deliveryStore: getIt<AlertDeliveryLocalDataSource>(),
+      alertEngine: getIt<DailyUsageAlertEngine>(),
     ),
   );
 }

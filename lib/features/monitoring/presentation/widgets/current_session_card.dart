@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/services/wifi_traffic_service.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/active_session_state.dart';
 import '../cubit/monitoring_state.dart';
@@ -22,6 +23,9 @@ class CurrentSessionCard extends StatelessWidget {
     required this.onStart,
     required this.onStop,
     this.measurementAvailable = true,
+    this.locationPermission = LocationPermissionStatus.unknown,
+    this.onRequestLocationPermission,
+    this.onOpenLocationSettings,
   });
 
   final MonitoringStatus status;
@@ -37,6 +41,9 @@ class CurrentSessionCard extends StatelessWidget {
   final VoidCallback onStart;
   final VoidCallback onStop;
   final bool measurementAvailable;
+  final LocationPermissionStatus locationPermission;
+  final VoidCallback? onRequestLocationPermission;
+  final VoidCallback? onOpenLocationSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +64,14 @@ class CurrentSessionCard extends StatelessWidget {
       MonitoringStatus.error => ('Error', Colors.red),
     };
 
+    final ssidUnavailable =
+        wifiConnected && (ssid == null || ssid!.isEmpty);
+
     final wifiStateLabel = !wifiConnected
         ? 'Wi-Fi: Not connected'
-        : 'Wi-Fi: Connected';
+        : (ssidUnavailable
+            ? 'Wi-Fi: Connected — Network name unavailable'
+            : 'Wi-Fi: Connected');
 
     final assignmentLine = !isActive
         ? 'Session network: —'
@@ -270,6 +282,9 @@ class CurrentSessionCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ] else if (ssidUnavailable) ...[
+                        const SizedBox(height: 4),
+                        _buildSsidUnavailableNotice(context),
                       ],
                     ],
                   ),
@@ -475,6 +490,81 @@ class CurrentSessionCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSsidUnavailableNotice(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final readiness = locationPermission.readiness;
+
+    final String explanation = switch (readiness) {
+      SsidPermissionReadiness.permanentlyDenied =>
+        'Android location permission is blocked in settings, so the Wi-Fi network name cannot be read. Monitoring and manual network labels still work.',
+      SsidPermissionReadiness.locationServicesDisabled =>
+        'Device Location is turned off in Android settings, so Android hides the Wi-Fi network name. Monitoring and manual network labels still work.',
+      SsidPermissionReadiness.denied ||
+      SsidPermissionReadiness.notRequested =>
+        'Android location permission is required to read the Wi-Fi network name. Monitoring and manual network labels still work.',
+      _ =>
+        'Android permission may be required to read the Wi-Fi network name. Monitoring and manual network labels still work.',
+    };
+
+    final bool canPrompt = locationPermission.canRequestInApp;
+    final VoidCallback? action = canPrompt
+        ? (onRequestLocationPermission ?? onOpenLocationSettings)
+        : (locationPermission.requiresSystemSettings
+            ? (onOpenLocationSettings ?? onRequestLocationPermission)
+            : (onRequestLocationPermission ?? onOpenLocationSettings));
+
+    final String actionLabel = switch (readiness) {
+      SsidPermissionReadiness.permanentlyDenied => 'Open App Settings',
+      SsidPermissionReadiness.locationServicesDisabled =>
+        'Open Location Settings',
+      SsidPermissionReadiness.denied ||
+      SsidPermissionReadiness.notRequested =>
+        'Allow Permission',
+      _ => onRequestLocationPermission != null
+          ? 'Allow Permission'
+          : 'Open Settings',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          explanation,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: colorScheme.onSurfaceVariant,
+            height: 1.3,
+          ),
+        ),
+        if (action != null) ...[
+          const SizedBox(height: 2),
+          TextButton.icon(
+            onPressed: isBusy ? null : action,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(
+              canPrompt
+                  ? Icons.location_on_outlined
+                  : Icons.settings_outlined,
+              size: 14,
+            ),
+            label: Text(
+              actionLabel,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

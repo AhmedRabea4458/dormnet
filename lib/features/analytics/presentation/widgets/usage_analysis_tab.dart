@@ -12,15 +12,21 @@ import '../cubit/usage_analysis_cubit.dart';
 import '../cubit/usage_analysis_state.dart';
 
 /// Usage Analysis tab: aggregates every matching session (not just the latest
-/// one) over a device-local date range and an optional network filter.
+/// one) over an `Africa/Cairo` reporting-day date range and an optional network filter.
 class UsageAnalysisTab extends StatefulWidget {
   final AnalyticsRepository? analyticsRepository;
   final List<Network> networks;
+
+  /// Incremented by the parent whenever the Usage Analysis tab becomes visible
+  /// or underlying session/manual data changes so data refreshes without
+  /// losing filter state or flickering (UX-06).
+  final int refreshTick;
 
   const UsageAnalysisTab({
     super.key,
     this.analyticsRepository,
     required this.networks,
+    this.refreshTick = 0,
   });
 
   @override
@@ -51,6 +57,14 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
       if (mounted) setState(() {});
     });
     _cubit.load();
+  }
+
+  @override
+  void didUpdateWidget(covariant UsageAnalysisTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      _cubit.load(silent: true);
+    }
   }
 
   @override
@@ -125,7 +139,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     final isEmptyData = state.data.sessionCount == 0;
 
     return RefreshIndicator(
-      onRefresh: _cubit.load,
+      onRefresh: () => _cubit.load(silent: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
@@ -501,35 +515,40 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
 
                     // Daily breakdown chart
                     UsageBarChart(dailyUsage: state.data.dailyUsage),
-
-                    const SizedBox(height: 12),
-
-                    // Footnote accurately explaining session aggregation & midnight boundary
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 13,
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              height: 1.35,
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
             ),
+
+          if (!state.isLoading) ...[
+            const SizedBox(height: 12),
+            // Footnote accurately explaining session aggregation & Africa/Cairo midnight boundary
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 13,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Includes recorded usage (measured, recovered, and manual entries; excludes live session). '
+                      'Active monitoring sessions rotate automatically at midnight Africa/Cairo to keep daily totals accurate.',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.35,
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -5,7 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -21,6 +24,8 @@ class DeviceChannelHandler(
 
     // تبقى النية محفوظة إلى أن يستهلكها Flutter عبر consumeUiAction.
     private var pendingIntentAction: String? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingLocationPermissionResult: MethodChannel.Result? = null
 
     private val wifiStateReader = WifiStateReader(activity)
 
@@ -33,6 +38,12 @@ class DeviceChannelHandler(
 
     fun detach() {
         TrafficMonitoringService.setUiActionListener(null)
+        pendingNotificationPermissionResult?.success(
+            mapOf("enabled" to false, "reason" to "activity_detached")
+        )
+        pendingNotificationPermissionResult = null
+        pendingLocationPermissionResult?.success(getLocationPermissionStatus())
+        pendingLocationPermissionResult = null
         channel?.setMethodCallHandler(null)
         channel = null
     }
@@ -127,21 +138,63 @@ class DeviceChannelHandler(
 
             "getAlertNotificationStatus" -> {
                 try {
-                    val status = DailyUsageAlertNotifier.canPostNotifications(activity)
-                    result.success(
-                        mapOf(
-                            "enabled" to status.delivered,
-                            "reason" to status.reason,
-                        )
-                    )
+                    result.success(getAlertNotificationStatusMap())
                 } catch (_: Exception) {
                     result.success(mapOf("enabled" to false, "reason" to "unknown"))
                 }
             }
 
+            "requestNotificationPermission" -> {
+                try {
+                    requestNotificationPermission(result)
+                } catch (_: Exception) {
+                    result.success(getAlertNotificationStatusMap())
+                }
+            }
+
             "openNotificationSettings" -> {
                 try {
-                    result.success(DailyUsageAlertNotifier.openNotificationSettings(activity))
+                    val requestedChannel = call.argument<Boolean>("openChannel")
+                    val currentReason =
+                        DailyUsageAlertNotifier.inspectNotificationReadiness(activity).reason
+                    val openChannel = requestedChannel ?: (currentReason == "channel_disabled")
+                    result.success(
+                        DailyUsageAlertNotifier.openNotificationSettings(
+                            context = activity,
+                            openChannelSettings = openChannel,
+                        )
+                    )
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+
+            "getLocationPermissionStatus" -> {
+                try {
+                    result.success(getLocationPermissionStatus())
+                } catch (_: Exception) {
+                    result.success(
+                        mapOf(
+                            "granted" to false,
+                            "canReadSsid" to false,
+                            "status" to "unknown",
+                        )
+                    )
+                }
+            }
+
+            "requestLocationPermission" -> {
+                try {
+                    requestLocationPermission(result)
+                } catch (_: Exception) {
+                    result.success(getLocationPermissionStatus())
+                }
+            }
+
+            "openLocationSettings" -> {
+                try {
+                    val mode = call.argument<String>("mode")
+                    result.success(openLocationSettings(mode))
                 } catch (_: Exception) {
                     result.success(false)
                 }
@@ -328,12 +381,12 @@ class DeviceChannelHandler(
 
     private fun getWifiTraffic(): Map<String, Any> {
         return when (val reading = TrafficMonitoringService.readWlanTrafficCounter()) {
-            is TrafficMonitoringService.TrafficCounterReading.Available -> mapOf(
+            is TrafficMonitoringService.Companion.TrafficCounterReading.Available -> mapOf(
                 "downloadBytes" to reading.rxBytes,
                 "uploadBytes" to reading.txBytes,
                 "available" to true,
             )
-            is TrafficMonitoringService.TrafficCounterReading.Unavailable -> mapOf(
+            is TrafficMonitoringService.Companion.TrafficCounterReading.Unavailable -> mapOf(
                 "downloadBytes" to 0L,
                 "uploadBytes" to 0L,
                 "available" to false,
@@ -342,29 +395,186 @@ class DeviceChannelHandler(
         }
     }
 
+    /**
+     * Requests only location permission for Wi-Fi SSID reading when not yet
+     * permanently blocked, keeping notification permission completely
+     * independent (UX-04 / UX-07). Monitoring proceeds regardless of the result.
+     */
     private fun ensurePermissions(): Boolean {
-        val missing = ArrayList<String>()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            missing.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            missing.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            return true
         }
 
-        if (missing.isEmpty()) return true
+        val status = getLocationPermissionStatus()["status"] as? String
+        if (status == "permanently_denied") {
+            return false
+        }
 
-        ActivityCompat.requestPermissions(activity, missing.toTypedArray(), REQUEST_PERMISSIONS)
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            REQUEST_LOCATION_PERMISSION,
+        )
         return false
+    }
+
+    private fun getAlertNotificationStatusMap(): Map<String, Any?> {
+        val status = DailyUsageAlertNotifier.inspectNotificationReadiness(activity)
+        return mapOf(
+            "enabled" to status.delivered,
+            "reason" to status.reason,
+        )
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(getAlertNotificationStatusMap())
+            return
+        }
+
+        if (pendingNotificationPermissionResult != null) {
+            result.success(getAlertNotificationStatusMap())
+            return
+        }
+
+        pendingNotificationPermissionResult = result
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_NOTIFICATION_PERMISSION,
+        )
+    }
+
+    private fun getLocationPermissionStatus(): Map<String, Any?> {
+        val fineGranted =
+            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted) {
+            val prefs = activity.getSharedPreferences(
+                TrafficMonitoringService.PREFS_NAME,
+                Context.MODE_PRIVATE,
+            )
+            val wasRequested = prefs.getBoolean(KEY_LOCATION_PERMISSION_REQUESTED, false)
+            val shouldShowRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            )
+            val status = when {
+                shouldShowRationale -> "denied"
+                !wasRequested -> "not_requested"
+                else -> "permanently_denied"
+            }
+            return mapOf(
+                "granted" to false,
+                "canReadSsid" to false,
+                "status" to status,
+            )
+        }
+
+        val locationServicesOn = isDeviceLocationEnabled()
+        return mapOf(
+            "granted" to true,
+            "canReadSsid" to locationServicesOn,
+            "status" to if (locationServicesOn) "allowed" else "location_services_disabled",
+        )
+    }
+
+    private fun isDeviceLocationEnabled(): Boolean {
+        return try {
+            val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            if (lm == null) {
+                true
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lm.isLocationEnabled
+            } else {
+                @Suppress("DEPRECATION")
+                Settings.Secure.getInt(
+                    activity.contentResolver,
+                    Settings.Secure.LOCATION_MODE,
+                    Settings.Secure.LOCATION_MODE_OFF,
+                ) != Settings.Secure.LOCATION_MODE_OFF
+            }
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun requestLocationPermission(result: MethodChannel.Result) {
+        if (activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(getLocationPermissionStatus())
+            return
+        }
+
+        if (pendingLocationPermissionResult != null) {
+            result.success(getLocationPermissionStatus())
+            return
+        }
+
+        pendingLocationPermissionResult = result
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            REQUEST_LOCATION_PERMISSION,
+        )
+    }
+
+    private fun openLocationSettings(mode: String?): Boolean {
+        return try {
+            val intent = if (mode == "location_services") {
+                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", activity.packageName, null)
+                }
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun onRequestPermissionsResult(
+        requestCode: Int,
+        @Suppress("UNUSED_PARAMETER") permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        when (requestCode) {
+            REQUEST_NOTIFICATION_PERMISSION -> {
+                if (grantResults.isNotEmpty()) {
+                    DailyUsageAlertNotifier.markNotificationPermissionRequested(activity)
+                }
+                val callback = pendingNotificationPermissionResult
+                pendingNotificationPermissionResult = null
+                callback?.success(getAlertNotificationStatusMap())
+            }
+            REQUEST_LOCATION_PERMISSION -> {
+                if (grantResults.isNotEmpty()) {
+                    activity.getSharedPreferences(
+                        TrafficMonitoringService.PREFS_NAME,
+                        Context.MODE_PRIVATE,
+                    ).edit().putBoolean(KEY_LOCATION_PERMISSION_REQUESTED, true).apply()
+                }
+                val callback = pendingLocationPermissionResult
+                pendingLocationPermissionResult = null
+                callback?.success(getLocationPermissionStatus())
+            }
+        }
     }
 
     companion object {
         private const val CHANNEL = "com.dormnet/device"
-        private const val REQUEST_PERMISSIONS = 4711
+        private const val REQUEST_NOTIFICATION_PERMISSION = 4712
+        private const val REQUEST_LOCATION_PERMISSION = 4713
+        private const val KEY_LOCATION_PERMISSION_REQUESTED = "location_permission_requested"
     }
 }

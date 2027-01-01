@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/services/usage_sync_coordinator.dart';
+import '../../../../core/services/wifi_traffic_service.dart';
 import '../../../../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
 import '../../../../features/sessions/data/repositories/sessions_repository.dart';
 import '../../domain/entities/active_session_state.dart';
@@ -16,6 +18,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
   final MonitoringRepository repository;
   final SessionsRepository sessionsRepository;
   final DailyUsageAlertEngine? alertEngine;
+  final UsageSyncCoordinator? syncCoordinator;
 
   Timer? _timer;
   Timer? _wifiTimer;
@@ -36,6 +39,7 @@ class MonitoringCubit extends Cubit<MonitoringState> {
     required this.repository,
     required this.sessionsRepository,
     this.alertEngine,
+    this.syncCoordinator,
   }) : super(const MonitoringState());
 
   /// True while the 1-second poller is running. Exposed so tests can verify
@@ -440,10 +444,37 @@ class MonitoringCubit extends Cubit<MonitoringState> {
   Future<void> _loadWifi() async {
     try {
       final wifi = await repository.getWifiState();
-      if (!_disposed && wifi != state.wifiState) {
-        emit(state.copyWith(wifiState: wifi));
+      LocationPermissionStatus locPerm = state.locationPermission;
+      if (wifi.connected && !wifi.ssidAvailable) {
+        locPerm = await repository.getLocationPermissionStatus();
+      } else if (wifi.ssidAvailable) {
+        locPerm = LocationPermissionStatus.allowed;
+      }
+      if (!_disposed &&
+          (wifi != state.wifiState || locPerm != state.locationPermission)) {
+        emit(state.copyWith(
+          wifiState: wifi,
+          locationPermission: locPerm,
+        ));
       }
     } catch (_) {}
+  }
+
+  /// Requests location permission for Wi-Fi SSID reading in context and
+  /// immediately refreshes Wi-Fi state so the network name appears without
+  /// restarting the app (UX-07).
+  Future<LocationPermissionStatus> requestLocationPermission() async {
+    final perm = await repository.requestLocationPermission();
+    if (!_disposed) {
+      emit(state.copyWith(locationPermission: perm));
+    }
+    await _loadWifi();
+    return perm;
+  }
+
+  /// Opens Android App Settings or Location Settings for SSID recovery (UX-07).
+  Future<bool> openLocationSettings({bool locationServices = false}) {
+    return repository.openLocationSettings(locationServices: locationServices);
   }
 
   Future<void> _consumeUiAction() async {
@@ -481,6 +512,15 @@ class MonitoringCubit extends Cubit<MonitoringState> {
   }
 
   Future<void> _syncPending() async {
+    if (syncCoordinator != null) {
+      try {
+        await syncCoordinator!.syncPendingAndReconcile(
+          syncSessions: () => repository.syncPendingSessions(sessionsRepository),
+        );
+      } catch (_) {}
+      return;
+    }
+
     try {
       await repository.syncPendingSessions(sessionsRepository);
     } catch (_) {}

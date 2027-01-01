@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/database/app_database.dart';
+import '../../core/services/usage_sync_coordinator.dart';
+import '../../core/services/wifi_traffic_service.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_state.dart';
 import '../../features/alerts/presentation/pages/alerts_settings_page.dart';
@@ -29,12 +31,14 @@ class DashboardPage extends StatefulWidget {
   final NetworksRepository? networksRepository;
   final SessionsRepository? sessionsRepository;
   final MonitoringCubit? monitoringCubit;
+  final bool isActive;
 
   const DashboardPage({
     super.key,
     this.networksRepository,
     this.sessionsRepository,
     this.monitoringCubit,
+    this.isActive = true,
   });
 
   @override
@@ -53,6 +57,9 @@ class _DashboardPageState extends State<DashboardPage>
 
   DailyAlertsCubit? _dailyAlerts;
   StreamSubscription<DailyAlertsState>? _dailyAlertsSubscription;
+
+  UsageSyncCoordinator? _syncCoordinator;
+  bool _pendingExternalRefresh = false;
 
   WifiDetection? _pendingDetection;
   String? _handledSsid;
@@ -80,6 +87,10 @@ class _DashboardPageState extends State<DashboardPage>
       });
       _dailyAlerts!.load();
     }
+    if (getIt.isRegistered<UsageSyncCoordinator>()) {
+      _syncCoordinator = getIt<UsageSyncCoordinator>();
+      _syncCoordinator!.addListener(_onUsageDataInvalidated);
+    }
     WidgetsBinding.instance.addObserver(this);
 
     _monitoring.initialize();
@@ -87,12 +98,38 @@ class _DashboardPageState extends State<DashboardPage>
     _usageOverview.load();
   }
 
+  void _onUsageDataInvalidated() {
+    if (!mounted) return;
+    if (widget.isActive) {
+      _refreshSummariesSilently();
+    } else {
+      _pendingExternalRefresh = true;
+    }
+  }
+
+  void _refreshSummariesSilently() {
+    _pendingExternalRefresh = false;
+    _usageOverview.load(silent: true);
+    _dailyAlerts?.load(silent: true);
+    _networks.load();
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _refreshSummariesSilently();
+    } else if (widget.isActive && _pendingExternalRefresh) {
+      _refreshSummariesSilently();
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _monitoring.refresh();
-      _usageOverview.load();
-      _dailyAlerts?.load();
+      _usageOverview.load(silent: true);
+      _dailyAlerts?.load(silent: true);
     }
   }
 
@@ -102,8 +139,8 @@ class _DashboardPageState extends State<DashboardPage>
     setState(() {});
 
     if (!state.isMonitoring && !state.isBusy) {
-      _usageOverview.load();
-      _dailyAlerts?.load();
+      _usageOverview.load(silent: true);
+      _dailyAlerts?.load(silent: true);
     }
 
     final pendingSsid = state.pendingAddNetworkSsid;
@@ -209,6 +246,7 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _syncCoordinator?.removeListener(_onUsageDataInvalidated);
     _monitoringSubscription?.cancel();
     _networksSubscription?.cancel();
     _usageOverviewSubscription?.cancel();
@@ -250,6 +288,7 @@ class _DashboardPageState extends State<DashboardPage>
     );
 
     if (created == null || !mounted) return;
+    _syncCoordinator?.notifyUsageChanged();
 
     var assigned = false;
     if (assignToActiveSession && _monitoring.state.isMonitoring) {
@@ -341,7 +380,7 @@ class _DashboardPageState extends State<DashboardPage>
       ),
     );
     if (mounted) {
-      _dailyAlerts?.load();
+      _dailyAlerts?.load(silent: true);
     }
   }
 
@@ -386,6 +425,13 @@ class _DashboardPageState extends State<DashboardPage>
                 activeSession: monitoring.activeSession,
                 elapsed: monitoring.elapsed,
                 measurementAvailable: !monitoring.isMeasurementUnavailable,
+                locationPermission: monitoring.locationPermission,
+                onRequestLocationPermission:
+                    _monitoring.requestLocationPermission,
+                onOpenLocationSettings: () => _monitoring.openLocationSettings(
+                  locationServices: monitoring.locationPermission.readiness ==
+                      SsidPermissionReadiness.locationServicesDisabled,
+                ),
                 onStart: _startMonitoring,
                 onStop: _stopMonitoring,
               ),
@@ -516,8 +562,12 @@ class _DashboardPageState extends State<DashboardPage>
                 DailyUsageAlertCard(
                   settings: _dailyAlerts!.state.settings,
                   status: _dailyAlerts!.state.usageStatus,
+                  permissionStatus: _dailyAlerts!.state.permissionStatus,
                   isLoading: _dailyAlerts!.state.isLoading,
                   onTap: _openAlertsSettings,
+                  onRequestPermission: () =>
+                      _dailyAlerts!.requestNotificationPermission(),
+                  onOpenSettings: () => _dailyAlerts!.openNotificationSettings(),
                 ),
               ],
 

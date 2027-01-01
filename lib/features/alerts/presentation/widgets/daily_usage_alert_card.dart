@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/formatters.dart';
+import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
 
 /// Compact Dashboard card summarizing today's global daily usage against the
-/// configured limit and opening Alerts settings on tap.
+/// configured limit, surfacing notification readiness, and opening Alerts
+/// settings on tap.
 class DailyUsageAlertCard extends StatelessWidget {
   final DailyUsageAlertSettings settings;
   final DailyUsageStatus? status;
+  final AlertNotificationPermissionStatus? permissionStatus;
   final bool isLoading;
   final VoidCallback onTap;
+  final VoidCallback? onRequestPermission;
+  final VoidCallback? onOpenSettings;
 
   const DailyUsageAlertCard({
     super.key,
     required this.settings,
     required this.status,
+    this.permissionStatus,
     this.isLoading = false,
     required this.onTap,
+    this.onRequestPermission,
+    this.onOpenSettings,
   });
 
   @override
@@ -40,7 +48,7 @@ class DailyUsageAlertCard extends StatelessWidget {
       badgeColor = Colors.amber.shade800;
     } else if (!currentStatus.hasLimit) {
       final used = AppFormatters.formatBytes(currentStatus.usedBytes ?? 0);
-      subtitle = '$used used today • No limit set';
+      subtitle = '$used counted today • No limit set';
       badgeText = 'No limit';
       badgeColor = colorScheme.onSurfaceVariant;
     } else {
@@ -73,6 +81,11 @@ class DailyUsageAlertCard extends StatelessWidget {
       }
     }
 
+    final readiness = permissionStatus?.readiness;
+    final showReadinessWarning = readiness != null &&
+        readiness != NotificationReadiness.allowed &&
+        readiness != NotificationReadiness.unknown;
+
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -87,9 +100,13 @@ class DailyUsageAlertCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.notifications_outlined,
+                    showReadinessWarning
+                        ? Icons.notifications_off_outlined
+                        : Icons.notifications_outlined,
                     size: 18,
-                    color: badgeColor,
+                    color: showReadinessWarning
+                        ? Colors.amber.shade800
+                        : badgeColor,
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
@@ -139,6 +156,16 @@ class DailyUsageAlertCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
+              if (currentStatus != null && !currentStatus.isUnavailable) ...[
+                const SizedBox(height: 4),
+                Text(
+                  "Today's counted usage: Measured + Recovered (manual excluded)",
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
               if (progress != null) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
@@ -151,9 +178,101 @@ class DailyUsageAlertCard extends StatelessWidget {
                   ),
                 ),
               ],
+              if (settings.enabled &&
+                  currentStatus != null &&
+                  currentStatus.hasLimit) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Checked when NetScope opens, resumes, or syncs usage.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
+              if (showReadinessWarning) ...[
+                const SizedBox(height: 10),
+                _buildReadinessBanner(context, readiness),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildReadinessBanner(
+    BuildContext context,
+    NotificationReadiness readiness,
+  ) {
+    final canPrompt = permissionStatus?.canRequestInApp ?? false;
+    final String warningText = switch (readiness) {
+      NotificationReadiness.notRequested =>
+        'Notifications not turned on yet — limit alerts will not appear.',
+      NotificationReadiness.denied =>
+        'Notifications off — allow notification permission to get limit alerts.',
+      NotificationReadiness.channelDisabled =>
+        'Daily Usage Alerts channel is off in Android settings.',
+      NotificationReadiness.permanentlyDenied ||
+      NotificationReadiness.notificationsDisabled =>
+        'Notifications off in Android settings — you will not get limit alerts.',
+      _ => 'Notifications are not ready.',
+    };
+
+    final String actionLabel = canPrompt
+        ? 'Turn on'
+        : (readiness == NotificationReadiness.channelDisabled
+            ? 'Channel settings'
+            : 'Settings');
+
+    final VoidCallback actionCallback = canPrompt
+        ? (onRequestPermission ?? onTap)
+        : (onOpenSettings ?? onTap);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: Colors.amber.shade900,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              warningText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Colors.amber.shade900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            onPressed: actionCallback,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              actionLabel,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.amber.shade900,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -320,10 +320,12 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
 
                 const SizedBox(height: 4),
                 Text(
-                  'Record historical usage from before monitoring started.',
+                  'Record historical usage from before monitoring started. '
+                  'Manual entries appear in History and Usage Overview, and are excluded from daily limit alerts.',
                   style: TextStyle(
                     fontSize: 12,
                     color: colorScheme.onSurfaceVariant,
+                    height: 1.35,
                   ),
                 ),
 
@@ -335,7 +337,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: Text(AppFormatters.formatDate(_selectedDate)),
+                  label: Text(AppFormatters.formatCalendarDate(_selectedDate)),
                   style: OutlinedButton.styleFrom(
                     alignment: Alignment.centerLeft,
                     padding:
@@ -387,10 +389,11 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Provide both times or leave both empty.',
+                    'Time is optional. Provide both start and end times, or leave both blank to record a date only — no time range or duration will be shown.',
                     style: TextStyle(
                       fontSize: 11,
                       color: colorScheme.onSurfaceVariant,
+                      height: 1.3,
                     ),
                   ),
                 ),
@@ -648,9 +651,10 @@ class _UsageField extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 76,
+          width: 96,
           child: DropdownButtonFormField<String>(
             initialValue: unit,
+            isExpanded: true,
             decoration: InputDecoration(
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 10, vertical: 12),

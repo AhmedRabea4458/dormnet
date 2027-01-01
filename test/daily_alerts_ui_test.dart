@@ -18,8 +18,11 @@ import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local
 class _FakeAlertNotifier implements DailyUsageAlertNotifier {
   AlertNotificationPermissionStatus permissionStatus =
       AlertNotificationPermissionStatus.granted;
+  AlertNotificationPermissionStatus? nextRequestResult;
   int showAlertCalls = 0;
+  int requestPermissionCalls = 0;
   int openSettingsCalls = 0;
+  bool? lastOpenChannelArg;
 
   @override
   Future<AlertDeliveryResult> showAlert({
@@ -36,8 +39,18 @@ class _FakeAlertNotifier implements DailyUsageAlertNotifier {
       permissionStatus;
 
   @override
-  Future<bool> openNotificationSettings() async {
+  Future<AlertNotificationPermissionStatus> requestPermission() async {
+    requestPermissionCalls++;
+    if (nextRequestResult != null) {
+      permissionStatus = nextRequestResult!;
+    }
+    return permissionStatus;
+  }
+
+  @override
+  Future<bool> openNotificationSettings({bool openChannel = false}) async {
     openSettingsCalls++;
+    lastOpenChannelArg = openChannel;
     return true;
   }
 }
@@ -237,7 +250,7 @@ void main() {
       expect(notifier.showAlertCalls, 0);
     });
 
-    testWidgets('shows notification permission denied state and opens Android settings', (tester) async {
+    testWidgets('shows notification permission blocked state and opens Android settings', (tester) async {
       notifier.permissionStatus = const AlertNotificationPermissionStatus(
         enabled: false,
         reason: 'permission_denied',
@@ -248,7 +261,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Notifications disabled'), findsOneWidget);
+      expect(find.text('Notifications blocked in settings'), findsOneWidget);
       expect(find.text('Open Notification Settings'), findsOneWidget);
 
       await tester.tap(find.text('Open Notification Settings'));
@@ -281,7 +294,7 @@ void main() {
       await tester.tap(find.text('Daily Usage Alert'));
       await tester.pumpAndSettle();
 
-      expect(find.text("Today's Usage Summary"), findsOneWidget);
+      expect(find.text("Today's Counted Usage"), findsOneWidget);
       expect(find.text('Enable Daily Alerts'), findsOneWidget);
     });
   });

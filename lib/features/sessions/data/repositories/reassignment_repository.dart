@@ -42,6 +42,12 @@ class ReassignmentRepository {
     SessionsLocalDataSource? localDataSource,
   }) : _localDataSource = localDataSource ?? SessionsLocalDataSource();
 
+  static bool _isRecoveredRecord(Session session) {
+    return session.recordType == 'recovered' ||
+        (session.sourceUuid != null &&
+            session.sourceUuid!.endsWith('_recovered'));
+  }
+
   /// Moves [sessionIds] to [targetNetworkId].
   Future<int> reassignSessions({
     required List<int> sessionIds,
@@ -65,6 +71,16 @@ class ReassignmentRepository {
       if (rows.length != ids.length) {
         throw const ReassignmentException(
           'Some selected sessions no longer exist. Reload and try again.',
+        );
+      }
+      if (rows.any(_isRecoveredRecord)) {
+        throw const ReassignmentException(
+          'Recovered usage is unverified and cannot be reassigned to a network.',
+        );
+      }
+      if (rows.any((s) => s.recordType == 'manual')) {
+        throw const ReassignmentException(
+          'Manual usage entries cannot be bulk-reassigned. Edit the manual entry instead.',
         );
       }
       if (rows.any((s) => s.networkId != null)) {
