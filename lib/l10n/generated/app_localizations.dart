@@ -641,7 +641,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifiConnectedNoSsid.
   ///
   /// In en, this message translates to:
-  /// **'Wi-Fi: Connected — network name unavailable'**
+  /// **'Wi-Fi: Connected — Network name unavailable'**
   String get wifiConnectedNoSsid;
 
   /// No description provided for @start.
@@ -1945,6 +1945,574 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Date only'**
   String get dateOnly;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
+  /// No description provided for @themeAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme appearance'**
+  String get themeAppearance;
+
+  /// No description provided for @themeSystemDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get themeSystemDefault;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @historyTodayHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Today — {date}'**
+  String historyTodayHeader(String date);
+
+  /// No description provided for @historyYesterdayHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday — {date}'**
+  String historyYesterdayHeader(String date);
+
+  /// No description provided for @overviewRecordedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded usage (includes manual entries) • excludes live'**
+  String get overviewRecordedNote;
+
+  /// No description provided for @periodShortToday.
+  ///
+  /// In en, this message translates to:
+  /// **'1D'**
+  String get periodShortToday;
+
+  /// No description provided for @periodShortYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'YD'**
+  String get periodShortYesterday;
+
+  /// No description provided for @periodShortThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'MO'**
+  String get periodShortThisMonth;
+
+  /// No description provided for @periodMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More periods'**
+  String get periodMoreOptions;
+
+  /// No description provided for @analysisPeriodDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get analysisPeriodDaily;
+
+  /// No description provided for @analysisPeriodWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get analysisPeriodWeekly;
+
+  /// No description provided for @analysisPeriodMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get analysisPeriodMonthly;
+
+  /// No description provided for @analysisCustomDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom date range'**
+  String get analysisCustomDateRange;
+
+  /// No description provided for @analysisTotalUsageForPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Usage • {period}'**
+  String analysisTotalUsageForPeriod(String period);
+
+  /// No description provided for @analysisCompletedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get analysisCompletedLabel;
+
+  /// No description provided for @analysisCompletedSessionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
+  String analysisCompletedSessionCount(int count);
+
+  /// No description provided for @analysisMeasuredBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured: {value}'**
+  String analysisMeasuredBadge(String value);
+
+  /// No description provided for @analysisRecoveredBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovered: {value}'**
+  String analysisRecoveredBadge(String value);
+
+  /// No description provided for @analysisManualBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual: {value}'**
+  String analysisManualBadge(String value);
+
+  /// No description provided for @analysisDailyUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Usage'**
+  String get analysisDailyUsage;
+
+  /// No description provided for @analysisLegendDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get analysisLegendDown;
+
+  /// No description provided for @analysisLegendUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get analysisLegendUp;
+
+  /// No description provided for @analysisLocalMidnightFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.'**
+  String get analysisLocalMidnightFootnote;
+
+  /// No description provided for @analysisNoDailyBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'No daily breakdown available for this period'**
+  String get analysisNoDailyBreakdown;
+
+  /// No description provided for @unitB.
+  ///
+  /// In en, this message translates to:
+  /// **'B'**
+  String get unitB;
+
+  /// No description provided for @unitKb.
+  ///
+  /// In en, this message translates to:
+  /// **'KB'**
+  String get unitKb;
+
+  /// No description provided for @chartUnitG.
+  ///
+  /// In en, this message translates to:
+  /// **'G'**
+  String get chartUnitG;
+
+  /// No description provided for @chartUnitM.
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get chartUnitM;
+
+  /// No description provided for @chartUnitK.
+  ///
+  /// In en, this message translates to:
+  /// **'K'**
+  String get chartUnitK;
+
+  /// No description provided for @chartUnitB.
+  ///
+  /// In en, this message translates to:
+  /// **'B'**
+  String get chartUnitB;
+
+  /// No description provided for @currentReadyToMonitor.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to monitor'**
+  String get currentReadyToMonitor;
+
+  /// No description provided for @currentOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get currentOffline;
+
+  /// No description provided for @currentBackgroundActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Background active'**
+  String get currentBackgroundActive;
+
+  /// No description provided for @currentWaitingForWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi'**
+  String get currentWaitingForWifi;
+
+  /// No description provided for @currentActionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Action required'**
+  String get currentActionRequired;
+
+  /// No description provided for @sessionNetworkLabelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Network Label'**
+  String get sessionNetworkLabelTitle;
+
+  /// No description provided for @currentMeasureFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic is measured for the entire Wi-Fi interface — saved networks organize sessions only.'**
+  String get currentMeasureFootnote;
+
+  /// No description provided for @alertFooterRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of daily limit • {remaining} left'**
+  String alertFooterRemaining(String percent, String remaining);
+
+  /// No description provided for @alertFooterLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of daily limit • Limit reached'**
+  String alertFooterLimitReached(String percent);
+
+  /// No description provided for @configure.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure'**
+  String get configure;
+
+  /// No description provided for @alertsThresholdSubtitleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one threshold below'**
+  String get alertsThresholdSubtitleNone;
+
+  /// No description provided for @alertsThresholdSubtitleSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local notification at {threshold}'**
+  String alertsThresholdSubtitleSingle(String threshold);
+
+  /// No description provided for @alertsThresholdSubtitleDouble.
+  ///
+  /// In en, this message translates to:
+  /// **'Local notifications at {first} and {second}'**
+  String alertsThresholdSubtitleDouble(String first, String second);
+
+  /// No description provided for @alertsThresholdSubtitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Local notifications at {head}, and {last}'**
+  String alertsThresholdSubtitleMany(String head, String last);
+
+  /// No description provided for @alertsTodaysCountedUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Counted Usage'**
+  String get alertsTodaysCountedUsage;
+
+  /// No description provided for @alertsRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get alertsRemaining;
+
+  /// No description provided for @alertsThresholdOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get alertsThresholdOff;
+
+  /// No description provided for @alertsThresholdHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Hit'**
+  String get alertsThresholdHit;
+
+  /// No description provided for @alertsThresholdNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get alertsThresholdNext;
+
+  /// No description provided for @alertsThresholdLimitHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit hit'**
+  String get alertsThresholdLimitHit;
+
+  /// No description provided for @alertsThresholdSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get alertsThresholdSelected;
+
+  /// No description provided for @alertsThresholdWithAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} • {status}'**
+  String alertsThresholdWithAmount(String amount, String status);
+
+  /// No description provided for @alertsThresholdSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{threshold}% alert threshold'**
+  String alertsThresholdSemantics(String threshold);
+
+  /// No description provided for @alertsGlobalDailyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Daily Limit (GB)'**
+  String get alertsGlobalDailyLimit;
+
+  /// No description provided for @alertsLimitHintExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 5.0'**
+  String get alertsLimitHintExample;
+
+  /// No description provided for @alertPermissionAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get alertPermissionAllowed;
+
+  /// No description provided for @alertPermissionNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Set'**
+  String get alertPermissionNotSet;
+
+  /// No description provided for @alertPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get alertPermissionDenied;
+
+  /// No description provided for @alertPermissionBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get alertPermissionBlocked;
+
+  /// No description provided for @alertPermissionTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned Off'**
+  String get alertPermissionTurnedOff;
+
+  /// No description provided for @alertPermissionChannelMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel Muted'**
+  String get alertPermissionChannelMuted;
+
+  /// No description provided for @alertsNotTurnedOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications not turned on yet'**
+  String get alertsNotTurnedOnTitle;
+
+  /// No description provided for @alertsNotTurnedOnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications so NetScope can alert you when daily usage crosses your thresholds.'**
+  String get alertsNotTurnedOnBody;
+
+  /// No description provided for @alertsBlockedInSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications blocked in settings'**
+  String get alertsBlockedInSettingsTitle;
+
+  /// No description provided for @alertsPermissionBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission is blocked in Android settings. Open settings to allow alerts.'**
+  String get alertsPermissionBlockedBody;
+
+  /// No description provided for @alertsNotificationPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Permission'**
+  String get alertsNotificationPermission;
+
+  /// No description provided for @alertsRulesSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily limit progress includes {measuredTerm} and {recoveredTerm} Wi-Fi traffic for today. {manualTerm} records are excluded.'**
+  String alertsRulesSentence(
+    String measuredTerm,
+    String recoveredTerm,
+    String manualTerm,
+  );
+
+  /// No description provided for @alertsRulesMeasuredTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured'**
+  String get alertsRulesMeasuredTerm;
+
+  /// No description provided for @alertsRulesRecoveredTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovered'**
+  String get alertsRulesRecoveredTerm;
+
+  /// No description provided for @alertsRulesManualTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get alertsRulesManualTerm;
+
+  /// No description provided for @alertsPresetSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{gb} GB preset'**
+  String alertsPresetSemantics(String gb);
+
+  /// No description provided for @manualEntrySubtitleExtended.
+  ///
+  /// In en, this message translates to:
+  /// **'Record historical usage from before monitoring started. Manual entries are excluded from daily limit alerts.'**
+  String get manualEntrySubtitleExtended;
+
+  /// No description provided for @manualEntryStartPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Start (e.g. 08:30 AM)'**
+  String get manualEntryStartPlaceholder;
+
+  /// No description provided for @manualEntryEndPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'End (e.g. 10:15 AM)'**
+  String get manualEntryEndPlaceholder;
+
+  /// No description provided for @manualEntryTimesHelperExtended.
+  ///
+  /// In en, this message translates to:
+  /// **'Provide both times or leave both empty (records Unknown duration).'**
+  String get manualEntryTimesHelperExtended;
+
+  /// No description provided for @sessionDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Details'**
+  String get sessionDetailsTitle;
+
+  /// No description provided for @recordTypeManualEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Entry'**
+  String get recordTypeManualEntry;
+
+  /// No description provided for @recordTypeRecoveredSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovered Session'**
+  String get recordTypeRecoveredSession;
+
+  /// No description provided for @recordTypeMeasuredSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured Session'**
+  String get recordTypeMeasuredSession;
+
+  /// No description provided for @sessionTimeRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Range'**
+  String get sessionTimeRangeLabel;
+
+  /// No description provided for @sessionNetworkClassificationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Classification'**
+  String get sessionNetworkClassificationLabel;
+
+  /// No description provided for @sessionRecordTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Type'**
+  String get sessionRecordTypeLabel;
+
+  /// No description provided for @sessionNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get sessionNotesLabel;
+
+  /// No description provided for @sessionPolicyFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual records can be edited or deleted. Measured and Recovered sessions are read-only and excluded from manual deletion.'**
+  String get sessionPolicyFootnote;
+
+  /// No description provided for @filterNetworkField.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get filterNetworkField;
+
+  /// No description provided for @filterPeriodField.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get filterPeriodField;
+
+  /// No description provided for @dateCustomRangeEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Range...'**
+  String get dateCustomRangeEllipsis;
+
+  /// No description provided for @downLabelPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Down: '**
+  String get downLabelPrefix;
+
+  /// No description provided for @upLabelPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Up: '**
+  String get upLabelPrefix;
+
+  /// No description provided for @periodShort7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'7D'**
+  String get periodShort7Days;
+
+  /// No description provided for @periodShort30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'30D'**
+  String get periodShort30Days;
 }
 
 class _AppLocalizationsDelegate

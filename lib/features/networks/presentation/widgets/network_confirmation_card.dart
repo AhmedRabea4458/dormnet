@@ -22,15 +22,15 @@ class NetworkConfirmationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.netScopeColors;
+    final l10n = AppLocalizations.of(context);
     final matched = detection.matchedNetwork;
-    final title =
-        matched != null ? 'Saved network detected' : 'New network detected';
+    final title = matched != null
+        ? l10n.savedNetworkDetected
+        : l10n.newNetworkDetected;
 
     final description = matched != null
-        ? '“${detection.ssid}” matches your saved profile “${matched.name}”. '
-            'Use it for this session? Traffic measured so far stays Unassigned.'
-        : '“${detection.ssid}” is not saved yet. Add it and use it for this '
-            'session? Traffic measured so far stays Unassigned.';
+        ? l10n.savedNetworkDetectedBody(detection.ssid, matched.name)
+        : l10n.newNetworkDetectedBody(detection.ssid);
 
     return NetScopeCard(
       backgroundColor: semantic.warningContainer.withValues(alpha: 0.55),
@@ -74,12 +74,14 @@ class NetworkConfirmationCard extends StatelessWidget {
             children: [
               TextButton(
                 onPressed: isBusy ? null : onKeepUnassigned,
-                child: Text(AppLocalizations.of(context).keepUnassigned),
+                child: Text(l10n.keepUnassigned),
               ),
               FilledButton(
                 onPressed: isBusy ? null : onConfirm,
                 child: Text(
-                  matched != null ? 'Use “${matched.name}”' : 'Add & use',
+                  matched != null
+                      ? l10n.useNamedNetwork(matched.name)
+                      : l10n.addAndUse,
                 ),
               ),
             ],

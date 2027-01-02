@@ -1086,4 +1086,340 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dateOnly => 'التاريخ فقط';
+
+  @override
+  String get commonBack => 'رجوع';
+
+  @override
+  String get themeAppearance => 'مظهر الواجهة';
+
+  @override
+  String get themeSystemDefault => 'افتراضي النظام';
+
+  @override
+  String get themeLight => 'فاتح';
+
+  @override
+  String get themeDark => 'داكن';
+
+  @override
+  String historyTodayHeader(String date) {
+    return 'اليوم — $date';
+  }
+
+  @override
+  String historyYesterdayHeader(String date) {
+    return 'أمس — $date';
+  }
+
+  @override
+  String get overviewRecordedNote =>
+      'الاستخدام المسجّل (يتضمن الإدخالات اليدوية) • يستبعد الجلسة المباشرة';
+
+  @override
+  String get periodShortToday => '1ي';
+
+  @override
+  String get periodShortYesterday => 'أمس';
+
+  @override
+  String get periodShortThisMonth => 'شهر';
+
+  @override
+  String get periodMoreOptions => 'فترات أخرى';
+
+  @override
+  String get analysisPeriodDaily => 'يومي';
+
+  @override
+  String get analysisPeriodWeekly => 'أسبوعي';
+
+  @override
+  String get analysisPeriodMonthly => 'شهري';
+
+  @override
+  String get analysisCustomDateRange => 'نطاق تاريخ مخصص';
+
+  @override
+  String analysisTotalUsageForPeriod(String period) {
+    return 'إجمالي الاستخدام • $period';
+  }
+
+  @override
+  String get analysisCompletedLabel => 'مكتملة';
+
+  @override
+  String analysisCompletedSessionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count جلسة',
+      many: '$count جلسة',
+      few: '$count جلسات',
+      two: 'جلستان',
+      one: 'جلسة واحدة',
+      zero: 'لا جلسات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String analysisMeasuredBadge(String value) {
+    return 'مقيس: $value';
+  }
+
+  @override
+  String analysisRecoveredBadge(String value) {
+    return 'مستعاد: $value';
+  }
+
+  @override
+  String analysisManualBadge(String value) {
+    return 'يدوي: $value';
+  }
+
+  @override
+  String get analysisDailyUsage => 'الاستخدام اليومي';
+
+  @override
+  String get analysisLegendDown => 'تنزيل';
+
+  @override
+  String get analysisLegendUp => 'رفع';
+
+  @override
+  String get analysisLocalMidnightFootnote =>
+      'يتضمن الجلسات المكتملة فقط. تُدوَّر الجلسات تلقائيًا عند منتصف الليل المحلي للحفاظ على دقة الإجماليات اليومية.';
+
+  @override
+  String get analysisNoDailyBreakdown => 'لا يوجد تفصيل يومي متاح لهذه الفترة';
+
+  @override
+  String get unitB => 'B';
+
+  @override
+  String get unitKb => 'KB';
+
+  @override
+  String get chartUnitG => 'غ';
+
+  @override
+  String get chartUnitM => 'م';
+
+  @override
+  String get chartUnitK => 'ك';
+
+  @override
+  String get chartUnitB => 'ب';
+
+  @override
+  String get currentReadyToMonitor => 'جاهز للمراقبة';
+
+  @override
+  String get currentOffline => 'غير متصل';
+
+  @override
+  String get currentBackgroundActive => 'نشط في الخلفية';
+
+  @override
+  String get currentWaitingForWifi => 'بانتظار Wi-Fi';
+
+  @override
+  String get currentActionRequired => 'يلزم اتخاذ إجراء';
+
+  @override
+  String get sessionNetworkLabelTitle => 'تسمية شبكة الجلسة';
+
+  @override
+  String get currentMeasureFootnote =>
+      'تُقاس حركة المرور لواجهة Wi-Fi بالكامل — الشبكات المحفوظة تنظّم الجلسات فقط.';
+
+  @override
+  String alertFooterRemaining(String percent, String remaining) {
+    return '$percent% من الحد اليومي • $remaining متبقي';
+  }
+
+  @override
+  String alertFooterLimitReached(String percent) {
+    return '$percent% من الحد اليومي • تم بلوغ الحد';
+  }
+
+  @override
+  String get configure => 'تهيئة';
+
+  @override
+  String get alertsThresholdSubtitleNone => 'اختر عتبة واحدة على الأقل أدناه';
+
+  @override
+  String alertsThresholdSubtitleSingle(String threshold) {
+    return 'إشعار محلي عند $threshold';
+  }
+
+  @override
+  String alertsThresholdSubtitleDouble(String first, String second) {
+    return 'إشعارات محلية عند $first و$second';
+  }
+
+  @override
+  String alertsThresholdSubtitleMany(String head, String last) {
+    return 'إشعارات محلية عند $head، و$last';
+  }
+
+  @override
+  String get alertsTodaysCountedUsage => 'استخدام اليوم المحتسب';
+
+  @override
+  String get alertsRemaining => 'المتبقي';
+
+  @override
+  String get alertsThresholdOff => 'معطّل';
+
+  @override
+  String get alertsThresholdHit => 'تم';
+
+  @override
+  String get alertsThresholdNext => 'التالي';
+
+  @override
+  String get alertsThresholdLimitHit => 'تم بلوغ الحد';
+
+  @override
+  String get alertsThresholdSelected => 'محدد';
+
+  @override
+  String alertsThresholdWithAmount(String amount, String status) {
+    return '$amount • $status';
+  }
+
+  @override
+  String alertsThresholdSemantics(String threshold) {
+    return 'عتبة تنبيه $threshold%';
+  }
+
+  @override
+  String get alertsGlobalDailyLimit => 'الحد اليومي الشامل (جيجابايت)';
+
+  @override
+  String get alertsLimitHintExample => 'مثال: 5.0';
+
+  @override
+  String get alertPermissionAllowed => 'مسموح';
+
+  @override
+  String get alertPermissionNotSet => 'غير محدد';
+
+  @override
+  String get alertPermissionDenied => 'مرفوض';
+
+  @override
+  String get alertPermissionBlocked => 'محظور';
+
+  @override
+  String get alertPermissionTurnedOff => 'متوقف';
+
+  @override
+  String get alertPermissionChannelMuted => 'القناة مكتومة';
+
+  @override
+  String get alertsNotTurnedOnTitle => 'الإشعارات لم تُفعَّل بعد';
+
+  @override
+  String get alertsNotTurnedOnBody =>
+      'اسمح بالإشعارات ليتمكن NetScope من تنبيهك عند تجاوز الاستخدام اليومي للعتبات.';
+
+  @override
+  String get alertsBlockedInSettingsTitle => 'الإشعارات محظورة في الإعدادات';
+
+  @override
+  String get alertsPermissionBlockedBody =>
+      'إذن الإشعارات محظور في إعدادات Android. افتح الإعدادات للسماح بالتنبيهات.';
+
+  @override
+  String get alertsNotificationPermission => 'إذن الإشعارات';
+
+  @override
+  String alertsRulesSentence(
+    String measuredTerm,
+    String recoveredTerm,
+    String manualTerm,
+  ) {
+    return 'يتضمن تقدم الحد اليومي حركة مرور Wi-Fi $measuredTerm و$recoveredTerm لليوم. تُستبعد $manualTerm.';
+  }
+
+  @override
+  String get alertsRulesMeasuredTerm => 'المقيس';
+
+  @override
+  String get alertsRulesRecoveredTerm => 'المستعاد';
+
+  @override
+  String get alertsRulesManualTerm => 'السجلات اليدوية';
+
+  @override
+  String alertsPresetSemantics(String gb) {
+    return 'قيمة مسبقة $gb جيجابايت';
+  }
+
+  @override
+  String get manualEntrySubtitleExtended =>
+      'سجّل استخدامًا تاريخيًا من قبل بدء المراقبة. تُستبعد الإدخالات اليدوية من تنبيهات الحد اليومي.';
+
+  @override
+  String get manualEntryStartPlaceholder => 'البداية (مثال: 08:30 ص)';
+
+  @override
+  String get manualEntryEndPlaceholder => 'النهاية (مثال: 10:15 ص)';
+
+  @override
+  String get manualEntryTimesHelperExtended =>
+      'أدخل الوقتين معًا أو اتركهما فارغين (يُسجَّل بمدة غير معروفة).';
+
+  @override
+  String get sessionDetailsTitle => 'تفاصيل الجلسة';
+
+  @override
+  String get recordTypeManualEntry => 'إدخال يدوي';
+
+  @override
+  String get recordTypeRecoveredSession => 'جلسة مستعادة';
+
+  @override
+  String get recordTypeMeasuredSession => 'جلسة مقيسة';
+
+  @override
+  String get sessionTimeRangeLabel => 'النطاق الزمني';
+
+  @override
+  String get sessionNetworkClassificationLabel => 'تصنيف الشبكة';
+
+  @override
+  String get sessionRecordTypeLabel => 'نوع السجل';
+
+  @override
+  String get sessionNotesLabel => 'ملاحظات';
+
+  @override
+  String get sessionPolicyFootnote =>
+      'يمكن تعديل السجلات اليدوية أو حذفها. الجلسات المقيسة والمستعادة للقراءة فقط ومستثناة من الحذف اليدوي.';
+
+  @override
+  String get filterNetworkField => 'الشبكة';
+
+  @override
+  String get filterPeriodField => 'الفترة';
+
+  @override
+  String get dateCustomRangeEllipsis => 'نطاق مخصص...';
+
+  @override
+  String get downLabelPrefix => 'تنزيل: ';
+
+  @override
+  String get upLabelPrefix => 'رفع: ';
+
+  @override
+  String get periodShort7Days => '٧ي';
+
+  @override
+  String get periodShort30Days => '٣٠ي';
 }

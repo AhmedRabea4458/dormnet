@@ -24,10 +24,11 @@ class SessionCard extends StatelessWidget {
 
   static Widget buildRecordTypePill(BuildContext context, SessionWithNetwork item) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     if (item.isManual) {
-      return const NetScopeBadge(
-        label: 'Manual',
+      return NetScopeBadge(
+        label: l10n.manual,
         role: NetScopeSemanticRole.analytics,
         shape: NetScopeBadgeShape.pill,
         tabularFigures: false,
@@ -51,7 +52,7 @@ class SessionCard extends StatelessWidget {
             vertical: 3,
           ),
           child: Text(
-            'Recovered',
+            l10n.recovered,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -63,8 +64,8 @@ class SessionCard extends StatelessWidget {
       );
     }
 
-    return const NetScopeBadge(
-      label: 'Measured',
+    return NetScopeBadge(
+      label: l10n.measured,
       role: NetScopeSemanticRole.monitoring,
       shape: NetScopeBadgeShape.pill,
       tabularFigures: false,
@@ -77,6 +78,8 @@ class SessionCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final isDark = theme.brightness == Brightness.dark;
 
     final s = item.session;
@@ -85,18 +88,19 @@ class SessionCard extends StatelessWidget {
     final hasValidDuration =
         s.durationSeconds > 0 && (!item.isManual || item.hasExactTimestamps);
 
-    final durationText =
-        hasValidDuration ? AppFormatters.formatDuration(duration) : 'Unknown';
+    final durationText = hasValidDuration
+        ? AppFormatters.formatDuration(duration, locale: locale)
+        : l10n.unknown;
 
     final timeRangeText = hasValidDuration
-        ? '${AppFormatters.formatTime(s.startTime)} – '
-            '${AppFormatters.formatTime(s.endTime)}'
+        ? '${AppFormatters.formatTime(s.startTime, locale: locale)} – '
+            '${AppFormatters.formatTime(s.endTime, locale: locale)}'
         : (item.isManual && !item.hasExactTimestamps)
-            ? AppLocalizations.of(context).dateOnly
-            : '${AppFormatters.formatTime(s.startTime)} – '
-                '${AppFormatters.formatTime(s.endTime)}';
+            ? l10n.dateOnly
+            : '${AppFormatters.formatTime(s.startTime, locale: locale)} – '
+                '${AppFormatters.formatTime(s.endTime, locale: locale)}';
 
-    final displayNetworkName = isUnassigned ? 'Unassigned' : item.networkName;
+    final displayNetworkName = isUnassigned ? l10n.unassigned : item.networkName;
 
     return NetScopeCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -190,7 +194,7 @@ class SessionCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
-                    AppFormatters.formatBytes(s.totalBytes),
+                    AppFormatters.formatBytes(s.totalBytes, locale: locale),
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -229,14 +233,14 @@ class SessionCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Down: ',
+                    l10n.downLabelPrefix,
                     style: textStyles.monoSm.copyWith(
                       color: semantic.download,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    AppFormatters.formatBytes(s.downloadBytes),
+                    AppFormatters.formatBytes(s.downloadBytes, locale: locale),
                     style: textStyles.monoSm.copyWith(
                       color: semantic.download,
                       fontWeight: FontWeight.w600,
@@ -248,14 +252,14 @@ class SessionCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Up: ',
+                    l10n.upLabelPrefix,
                     style: textStyles.monoSm.copyWith(
                       color: semantic.upload,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    AppFormatters.formatBytes(s.uploadBytes),
+                    AppFormatters.formatBytes(s.uploadBytes, locale: locale),
                     style: textStyles.monoSm.copyWith(
                       color: semantic.upload,
                       fontWeight: FontWeight.w600,

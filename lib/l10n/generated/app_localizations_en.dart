@@ -313,7 +313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wifiConnectedNoSsid =>
-      'Wi-Fi: Connected — network name unavailable';
+      'Wi-Fi: Connected — Network name unavailable';
 
   @override
   String get start => 'Start';
@@ -1099,4 +1099,339 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dateOnly => 'Date only';
+
+  @override
+  String get commonBack => 'Back';
+
+  @override
+  String get themeAppearance => 'Theme appearance';
+
+  @override
+  String get themeSystemDefault => 'System default';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String historyTodayHeader(String date) {
+    return 'Today — $date';
+  }
+
+  @override
+  String historyYesterdayHeader(String date) {
+    return 'Yesterday — $date';
+  }
+
+  @override
+  String get overviewRecordedNote =>
+      'Recorded usage (includes manual entries) • excludes live';
+
+  @override
+  String get periodShortToday => '1D';
+
+  @override
+  String get periodShortYesterday => 'YD';
+
+  @override
+  String get periodShortThisMonth => 'MO';
+
+  @override
+  String get periodMoreOptions => 'More periods';
+
+  @override
+  String get analysisPeriodDaily => 'Daily';
+
+  @override
+  String get analysisPeriodWeekly => 'Weekly';
+
+  @override
+  String get analysisPeriodMonthly => 'Monthly';
+
+  @override
+  String get analysisCustomDateRange => 'Custom date range';
+
+  @override
+  String analysisTotalUsageForPeriod(String period) {
+    return 'Total Usage • $period';
+  }
+
+  @override
+  String get analysisCompletedLabel => 'Completed';
+
+  @override
+  String analysisCompletedSessionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessions',
+      one: '1 session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String analysisMeasuredBadge(String value) {
+    return 'Measured: $value';
+  }
+
+  @override
+  String analysisRecoveredBadge(String value) {
+    return 'Recovered: $value';
+  }
+
+  @override
+  String analysisManualBadge(String value) {
+    return 'Manual: $value';
+  }
+
+  @override
+  String get analysisDailyUsage => 'Daily Usage';
+
+  @override
+  String get analysisLegendDown => 'Down';
+
+  @override
+  String get analysisLegendUp => 'Up';
+
+  @override
+  String get analysisLocalMidnightFootnote =>
+      'Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.';
+
+  @override
+  String get analysisNoDailyBreakdown =>
+      'No daily breakdown available for this period';
+
+  @override
+  String get unitB => 'B';
+
+  @override
+  String get unitKb => 'KB';
+
+  @override
+  String get chartUnitG => 'G';
+
+  @override
+  String get chartUnitM => 'M';
+
+  @override
+  String get chartUnitK => 'K';
+
+  @override
+  String get chartUnitB => 'B';
+
+  @override
+  String get currentReadyToMonitor => 'Ready to monitor';
+
+  @override
+  String get currentOffline => 'Offline';
+
+  @override
+  String get currentBackgroundActive => 'Background active';
+
+  @override
+  String get currentWaitingForWifi => 'Waiting for Wi-Fi';
+
+  @override
+  String get currentActionRequired => 'Action required';
+
+  @override
+  String get sessionNetworkLabelTitle => 'Session Network Label';
+
+  @override
+  String get currentMeasureFootnote =>
+      'Traffic is measured for the entire Wi-Fi interface — saved networks organize sessions only.';
+
+  @override
+  String alertFooterRemaining(String percent, String remaining) {
+    return '$percent% of daily limit • $remaining left';
+  }
+
+  @override
+  String alertFooterLimitReached(String percent) {
+    return '$percent% of daily limit • Limit reached';
+  }
+
+  @override
+  String get configure => 'Configure';
+
+  @override
+  String get alertsThresholdSubtitleNone =>
+      'Select at least one threshold below';
+
+  @override
+  String alertsThresholdSubtitleSingle(String threshold) {
+    return 'Local notification at $threshold';
+  }
+
+  @override
+  String alertsThresholdSubtitleDouble(String first, String second) {
+    return 'Local notifications at $first and $second';
+  }
+
+  @override
+  String alertsThresholdSubtitleMany(String head, String last) {
+    return 'Local notifications at $head, and $last';
+  }
+
+  @override
+  String get alertsTodaysCountedUsage => 'Today\'s Counted Usage';
+
+  @override
+  String get alertsRemaining => 'Remaining';
+
+  @override
+  String get alertsThresholdOff => 'Off';
+
+  @override
+  String get alertsThresholdHit => 'Hit';
+
+  @override
+  String get alertsThresholdNext => 'Next';
+
+  @override
+  String get alertsThresholdLimitHit => 'Limit hit';
+
+  @override
+  String get alertsThresholdSelected => 'Selected';
+
+  @override
+  String alertsThresholdWithAmount(String amount, String status) {
+    return '$amount • $status';
+  }
+
+  @override
+  String alertsThresholdSemantics(String threshold) {
+    return '$threshold% alert threshold';
+  }
+
+  @override
+  String get alertsGlobalDailyLimit => 'Global Daily Limit (GB)';
+
+  @override
+  String get alertsLimitHintExample => 'e.g. 5.0';
+
+  @override
+  String get alertPermissionAllowed => 'Allowed';
+
+  @override
+  String get alertPermissionNotSet => 'Not Set';
+
+  @override
+  String get alertPermissionDenied => 'Denied';
+
+  @override
+  String get alertPermissionBlocked => 'Blocked';
+
+  @override
+  String get alertPermissionTurnedOff => 'Turned Off';
+
+  @override
+  String get alertPermissionChannelMuted => 'Channel Muted';
+
+  @override
+  String get alertsNotTurnedOnTitle => 'Notifications not turned on yet';
+
+  @override
+  String get alertsNotTurnedOnBody =>
+      'Allow notifications so NetScope can alert you when daily usage crosses your thresholds.';
+
+  @override
+  String get alertsBlockedInSettingsTitle =>
+      'Notifications blocked in settings';
+
+  @override
+  String get alertsPermissionBlockedBody =>
+      'Notification permission is blocked in Android settings. Open settings to allow alerts.';
+
+  @override
+  String get alertsNotificationPermission => 'Notification Permission';
+
+  @override
+  String alertsRulesSentence(
+    String measuredTerm,
+    String recoveredTerm,
+    String manualTerm,
+  ) {
+    return 'Daily limit progress includes $measuredTerm and $recoveredTerm Wi-Fi traffic for today. $manualTerm records are excluded.';
+  }
+
+  @override
+  String get alertsRulesMeasuredTerm => 'Measured';
+
+  @override
+  String get alertsRulesRecoveredTerm => 'Recovered';
+
+  @override
+  String get alertsRulesManualTerm => 'Manual';
+
+  @override
+  String alertsPresetSemantics(String gb) {
+    return '$gb GB preset';
+  }
+
+  @override
+  String get manualEntrySubtitleExtended =>
+      'Record historical usage from before monitoring started. Manual entries are excluded from daily limit alerts.';
+
+  @override
+  String get manualEntryStartPlaceholder => 'Start (e.g. 08:30 AM)';
+
+  @override
+  String get manualEntryEndPlaceholder => 'End (e.g. 10:15 AM)';
+
+  @override
+  String get manualEntryTimesHelperExtended =>
+      'Provide both times or leave both empty (records Unknown duration).';
+
+  @override
+  String get sessionDetailsTitle => 'Session Details';
+
+  @override
+  String get recordTypeManualEntry => 'Manual Entry';
+
+  @override
+  String get recordTypeRecoveredSession => 'Recovered Session';
+
+  @override
+  String get recordTypeMeasuredSession => 'Measured Session';
+
+  @override
+  String get sessionTimeRangeLabel => 'Time Range';
+
+  @override
+  String get sessionNetworkClassificationLabel => 'Network Classification';
+
+  @override
+  String get sessionRecordTypeLabel => 'Record Type';
+
+  @override
+  String get sessionNotesLabel => 'Notes';
+
+  @override
+  String get sessionPolicyFootnote =>
+      'Manual records can be edited or deleted. Measured and Recovered sessions are read-only and excluded from manual deletion.';
+
+  @override
+  String get filterNetworkField => 'Network';
+
+  @override
+  String get filterPeriodField => 'Period';
+
+  @override
+  String get dateCustomRangeEllipsis => 'Custom Range...';
+
+  @override
+  String get downLabelPrefix => 'Down: ';
+
+  @override
+  String get upLabelPrefix => 'Up: ';
+
+  @override
+  String get periodShort7Days => '7D';
+
+  @override
+  String get periodShort30Days => '30D';
 }

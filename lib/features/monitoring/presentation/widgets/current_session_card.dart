@@ -60,11 +60,17 @@ class CurrentSessionCard extends StatelessWidget {
   final VoidCallback? onRequestLocationPermission;
   final VoidCallback? onOpenLocationSettings;
 
-  static String _formatHhMmSs(Duration duration) {
-    if (duration.isNegative) return '00:00:00';
-    final h = duration.inHours.toString().padLeft(2, '0');
-    final m = (duration.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (duration.inSeconds % 60).toString().padLeft(2, '0');
+  static String _formatHhMmSs(Duration duration, {String? locale}) {
+    final zero = AppFormatters.formatInt(0, locale: locale);
+    String two(int value) {
+      final s = AppFormatters.formatInt(value, locale: locale);
+      return s.length < 2 ? '$zero$s' : s;
+    }
+
+    if (duration.isNegative) return '${two(0)}:${two(0)}:${two(0)}';
+    final h = two(duration.inHours);
+    final m = two(duration.inMinutes % 60);
+    final s = two(duration.inSeconds % 60);
     return '$h:$m:$s';
   }
 
@@ -74,6 +80,8 @@ class CurrentSessionCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final isDark = theme.brightness == Brightness.dark;
 
     final isActive = status == MonitoringStatus.active ||
@@ -82,32 +90,32 @@ class CurrentSessionCard extends StatelessWidget {
 
     final (statusLabel, badgeRole, secondaryStatus) = switch (status) {
       MonitoringStatus.initial || MonitoringStatus.inactive => (
-          'Idle',
+          l10n.statusIdle,
           NetScopeSemanticRole.neutral,
-          wifiConnected ? 'Ready to monitor' : 'Offline',
+          wifiConnected ? l10n.currentReadyToMonitor : l10n.currentOffline,
         ),
       MonitoringStatus.active => (
-          'Monitoring',
+          l10n.statusMonitoring,
           NetScopeSemanticRole.monitoring,
-          'Background active',
+          l10n.currentBackgroundActive,
         ),
       MonitoringStatus.connectionLost => (
-          'Connection lost',
+          l10n.statusConnectionLost,
           NetScopeSemanticRole.warning,
-          'Waiting for Wi-Fi',
+          l10n.currentWaitingForWifi,
         ),
       MonitoringStatus.error => (
-          'Error',
+          l10n.statusError,
           NetScopeSemanticRole.error,
-          'Action required',
+          l10n.currentActionRequired,
         ),
     };
 
     final wifiLine = !wifiConnected
-        ? 'Wi-Fi: Not connected'
+        ? l10n.wifiNotConnected
         : (ssid != null && ssid!.isNotEmpty)
-            ? 'Wi-Fi: Connected — "$ssid"'
-            : 'Wi-Fi: Connected — Network name unavailable';
+            ? l10n.wifiConnectedWithSsid(ssid!)
+            : l10n.wifiConnectedNoSsid;
 
     final startBlockedOffline = !isActive && !wifiConnected;
 
@@ -122,21 +130,29 @@ class CurrentSessionCard extends StatelessWidget {
     final totalDisplay = !isActive
         ? '—'
         : showUnavailableMetric
-            ? 'Unavailable'
-            : AppFormatters.formatBytes(activeSession?.totalBytes ?? 0);
+            ? l10n.unavailableValue
+            : AppFormatters.formatBytes(
+                activeSession?.totalBytes ?? 0,
+                locale: locale,
+              );
     final downloadDisplay = !isActive
         ? '—'
         : showUnavailableMetric
-            ? 'Unavailable'
+            ? l10n.unavailableValue
             : AppFormatters.formatBytes(
                 activeSession?.accumulatedDownload ?? 0,
+                locale: locale,
               );
     final uploadDisplay = !isActive
         ? '—'
         : showUnavailableMetric
-            ? 'Unavailable'
-            : AppFormatters.formatBytes(activeSession?.accumulatedUpload ?? 0);
-    final durationDisplay = isActive ? _formatHhMmSs(elapsed) : '—';
+            ? l10n.unavailableValue
+            : AppFormatters.formatBytes(
+                activeSession?.accumulatedUpload ?? 0,
+                locale: locale,
+              );
+    final durationDisplay =
+        isActive ? _formatHhMmSs(elapsed, locale: locale) : '—';
 
     final savedNetworks = networks;
     final validSelectedNetworkId = (savedNetworks != null &&
@@ -220,7 +236,7 @@ class CurrentSessionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'Duration',
+                    l10n.metricDuration,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -249,7 +265,7 @@ class CurrentSessionCard extends StatelessWidget {
             const SizedBox(height: NetScopeTokens.spaceMd),
             _StatusNoticeBanner(
               icon: Icons.wifi_off_rounded,
-              message: 'Connection lost — measurement stopped',
+              message: l10n.connectionLostNotice,
               backgroundColor: semantic.warningContainer,
               foregroundColor: semantic.onWarningContainer,
               borderColor: semantic.warning.withValues(alpha: 0.4),
@@ -261,8 +277,7 @@ class CurrentSessionCard extends StatelessWidget {
             const SizedBox(height: NetScopeTokens.spaceMd),
             _StatusNoticeBanner(
               icon: Icons.warning_amber_rounded,
-              message:
-                  'Traffic measurement unavailable on this device or Android version',
+              message: l10n.measurementUnavailable,
               backgroundColor: semantic.warningContainer,
               foregroundColor: semantic.onWarningContainer,
               borderColor: semantic.warning.withValues(alpha: 0.4),
@@ -292,7 +307,7 @@ class CurrentSessionCard extends StatelessWidget {
                             runSpacing: NetScopeTokens.spaceXs,
                             children: [
                               Text(
-                                'Total Traffic',
+                                l10n.totalTraffic,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w500,
@@ -300,8 +315,8 @@ class CurrentSessionCard extends StatelessWidget {
                               ),
                               if (isLost ||
                                   (isUnavailable && hasMeasuredBytes))
-                                const NetScopeBadge(
-                                  label: 'Last measured',
+                                NetScopeBadge(
+                                  label: l10n.lastMeasured,
                                   role: NetScopeSemanticRole.warning,
                                 ),
                             ],
@@ -341,7 +356,7 @@ class CurrentSessionCard extends StatelessWidget {
                     Expanded(
                       child: _DirectionalTrafficTile(
                         icon: Icons.arrow_downward_rounded,
-                        label: 'Download',
+                        label: l10n.metricDownload,
                         value: downloadDisplay,
                         accentColor: semantic.download,
                         badgeBackgroundColor: semantic.downloadContainer,
@@ -352,7 +367,7 @@ class CurrentSessionCard extends StatelessWidget {
                     Expanded(
                       child: _DirectionalTrafficTile(
                         icon: Icons.arrow_upward_rounded,
-                        label: 'Upload',
+                        label: l10n.metricUpload,
                         value: uploadDisplay,
                         accentColor: semantic.upload,
                         badgeBackgroundColor: semantic.uploadContainer,
@@ -375,7 +390,7 @@ class CurrentSessionCard extends StatelessWidget {
               runSpacing: 2,
               children: [
                 Text(
-                  'Session Network Label',
+                  l10n.sessionNetworkLabelTitle,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontSize: 13,
                     color: colorScheme.onSurface,
@@ -384,7 +399,7 @@ class CurrentSessionCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: isBusy ? null : onAddNetworkPressed,
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(AppLocalizations.of(context).addNetwork),
+                  label: Text(l10n.addNetwork),
                   style: TextButton.styleFrom(
                     foregroundColor: colorScheme.primary,
                     minimumSize: NetScopeTokens.minTouchTargetSize,
@@ -437,7 +452,7 @@ class CurrentSessionCard extends StatelessWidget {
                       items: [
                         DropdownMenuItem<int?>(
                           value: null,
-                          child: Text(AppLocalizations.of(context).unassigned),
+                          child: Text(l10n.unassigned),
                         ),
                         ...savedNetworks.map(
                           (net) => DropdownMenuItem<int?>(
@@ -459,7 +474,7 @@ class CurrentSessionCard extends StatelessWidget {
             if (savedNetworks.isEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                'No saved networks. Sessions will start as Unassigned.',
+                l10n.noSavedNetworksUnassigned,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -467,8 +482,7 @@ class CurrentSessionCard extends StatelessWidget {
             ],
             const SizedBox(height: NetScopeTokens.spaceSm),
             Text(
-              'Traffic is measured for the entire Wi-Fi interface — saved '
-              'networks organize sessions only.',
+              l10n.currentMeasureFootnote,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 11.5,
                 height: 1.35,
@@ -495,14 +509,14 @@ class CurrentSessionCard extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.play_arrow_rounded),
-                label: Text(isStarting ? 'Starting...' : 'Start Monitoring'),
+                label: Text(isStarting ? l10n.starting : l10n.startMonitoring),
               ),
             ),
             if (startBlockedOffline && !isBusy) ...[
               const SizedBox(height: NetScopeTokens.spaceSm),
               Center(
                 child: Text(
-                  'Connect to Wi-Fi to start monitoring',
+                  l10n.connectToWifiToStart,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
@@ -552,7 +566,7 @@ class CurrentSessionCard extends StatelessWidget {
                             : colorScheme.error,
                       ),
                 label: Text(
-                  isStopping ? 'Stopping...' : 'Stop Monitoring',
+                  isStopping ? l10n.stopping : l10n.stopMonitoring,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: isDark
                         ? colorScheme.onErrorContainer

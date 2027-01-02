@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/netscope_design_system.dart';
+import '../../core/utils/localized_errors.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_cubit.dart';
 import '../../features/alerts/presentation/cubit/daily_alerts_state.dart';
 import '../../features/alerts/presentation/pages/alerts_settings_page.dart';
@@ -277,12 +278,13 @@ class _DashboardPageState extends State<DashboardPage>
     }
 
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           assigned
-              ? 'Network "${created.name}" saved and assigned.'
-              : 'Network "${created.name}" saved.',
+              ? l10n.dashboardNetworkSavedAssigned(created.name)
+              : l10n.dashboardNetworkSaved(created.name),
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -312,11 +314,12 @@ class _DashboardPageState extends State<DashboardPage>
     final selected = newId == null
         ? null
         : _networks.state.networks.where((n) => n.id == newId).firstOrNull;
+    final l10n = AppLocalizations.of(context);
 
     final confirmed = await confirmSessionNetworkChange(
       context,
-      currentLabel: _activeNetwork?.name ?? 'Unassigned',
-      nextLabel: selected?.name ?? 'Unassigned',
+      currentLabel: _activeNetwork?.name ?? l10n.unassigned,
+      nextLabel: selected?.name ?? l10n.unassigned,
     );
     if (!confirmed || !mounted) return;
 
@@ -329,7 +332,7 @@ class _DashboardPageState extends State<DashboardPage>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Session network changed to ${selected?.name ?? "Unassigned"}.',
+              l10n.dashboardNetworkChanged(selected?.name ?? l10n.unassigned),
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -375,10 +378,18 @@ class _DashboardPageState extends State<DashboardPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final monitoring = _monitoring.state;
     final overview = _usageOverview.state;
     final isBusy = monitoring.isBusy;
     final detection = _pendingDetection;
+    final monitoringError = monitoring.errorMessage == null
+        ? null
+        : localizeAppError(
+            l10n,
+            monitoring.errorCode,
+            fallbackMessage: monitoring.errorMessage,
+          );
 
     final selectedNetworkId = monitoring.isMonitoring
         ? monitoring.activeSession?.networkId
@@ -455,7 +466,7 @@ class _DashboardPageState extends State<DashboardPage>
               ],
 
               if (monitoring.status == MonitoringStatus.error &&
-                  monitoring.errorMessage != null) ...[
+                  monitoringError != null) ...[
                 const SizedBox(height: NetScopeTokens.spaceMd),
                 Container(
                   padding: const EdgeInsetsDirectional.symmetric(
@@ -479,7 +490,7 @@ class _DashboardPageState extends State<DashboardPage>
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          monitoring.errorMessage!,
+                          monitoringError,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onErrorContainer,
                           ),
@@ -514,6 +525,7 @@ class _DashboardPageState extends State<DashboardPage>
                 filter: overview.filter,
                 isLoading: overview.isLoading,
                 errorMessage: overview.errorMessage,
+                errorCode: overview.errorCode,
                 onFilterChanged: _usageOverview.changeDateFilter,
                 onRetry: () => _usageOverview.load(),
               ),
@@ -545,6 +557,7 @@ class _NetScopeDashboardAppBar extends StatelessWidget
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
+    final l10n = AppLocalizations.of(context);
 
     return AppBar(
       toolbarHeight: 60,
@@ -578,7 +591,7 @@ class _NetScopeDashboardAppBar extends StatelessWidget
           const SizedBox(width: 10),
           Flexible(
             child: Text(
-              'NetScope',
+              l10n.appTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge?.copyWith(
@@ -592,7 +605,7 @@ class _NetScopeDashboardAppBar extends StatelessWidget
       actions: [
         if (onAlertsPressed != null)
           _CircularHeaderIconButton(
-            tooltip: 'Daily Usage Alerts',
+            tooltip: l10n.dashboardAlertsTooltip,
             onPressed: onAlertsPressed,
             child: Stack(
               clipBehavior: Clip.none,
@@ -696,6 +709,7 @@ class _ThemePreferenceMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     PopupMenuItem<ThemeMode> buildItem(
       ThemeMode mode,
@@ -739,7 +753,7 @@ class _ThemePreferenceMenuButton extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         return PopupMenuButton<ThemeMode>(
-          tooltip: 'Theme appearance',
+          tooltip: l10n.themeAppearance,
           initialValue: controller.themeMode,
           onSelected: controller.setThemeMode,
           padding: EdgeInsets.zero,
@@ -747,17 +761,17 @@ class _ThemePreferenceMenuButton extends StatelessWidget {
           itemBuilder: (ctx) => [
             buildItem(
               ThemeMode.system,
-              'System default',
+              l10n.themeSystemDefault,
               Icons.brightness_auto_rounded,
             ),
             buildItem(
               ThemeMode.light,
-              'Light',
+              l10n.themeLight,
               Icons.light_mode_outlined,
             ),
             buildItem(
               ThemeMode.dark,
-              'Dark',
+              l10n.themeDark,
               Icons.dark_mode_outlined,
             ),
           ],

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/netscope_design_system.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/widgets/usage_bar_chart.dart';
 import '../../domain/entities/usage_data.dart';
@@ -13,6 +15,7 @@ class UsageOverviewCard extends StatelessWidget {
   final DateFilterValue filter;
   final bool isLoading;
   final String? errorMessage;
+  final AppErrorCode? errorCode;
   final ValueChanged<DateFilterValue> onFilterChanged;
   final VoidCallback? onRetry;
 
@@ -23,6 +26,7 @@ class UsageOverviewCard extends StatelessWidget {
     required this.filter,
     required this.isLoading,
     this.errorMessage,
+    this.errorCode,
     required this.onFilterChanged,
     this.onRetry,
   });
@@ -84,6 +88,7 @@ class UsageOverviewCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
+    final l10n = AppLocalizations.of(context);
 
     return NetScopeCard(
       padding: const EdgeInsetsDirectional.all(NetScopeTokens.spaceLg),
@@ -97,7 +102,7 @@ class UsageOverviewCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Usage Overview',
+                    l10n.overviewTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -105,7 +110,7 @@ class UsageOverviewCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Recorded usage (includes manual entries) • excludes live',
+                    l10n.overviewRecordedNote,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -174,7 +179,7 @@ class UsageOverviewCard extends StatelessWidget {
                 child: CircularProgressIndicator(),
               ),
             )
-          else if (errorMessage != null)
+          else if (errorMessage != null || errorCode != null)
             Container(
               width: double.infinity,
               padding: const EdgeInsetsDirectional.symmetric(
@@ -197,7 +202,12 @@ class UsageOverviewCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    errorMessage!,
+                    localizeAppError(
+                      l10n,
+                      errorCode,
+                      fallbackMessage:
+                          errorMessage ?? l10n.usageOverviewLoadFailed,
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onErrorContainer,
                     ),
@@ -220,25 +230,33 @@ class UsageOverviewCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _OverviewMetricTile(
-                    label: 'Total',
-                    value: AppFormatters.formatBytes(overviewData.totalBytes),
+                    label: l10n.metricTotal,
+                    value: AppFormatters.formatBytes(
+                      overviewData.totalBytes,
+                      locale: l10n.localeName,
+                    ),
                     valueColor: semantic.analytics,
                   ),
                 ),
                 const SizedBox(width: NetScopeTokens.spaceSm),
                 Expanded(
                   child: _OverviewMetricTile(
-                    label: 'Download',
-                    value:
-                        AppFormatters.formatBytes(overviewData.downloadBytes),
+                    label: l10n.metricDownload,
+                    value: AppFormatters.formatBytes(
+                      overviewData.downloadBytes,
+                      locale: l10n.localeName,
+                    ),
                     valueColor: semantic.download,
                   ),
                 ),
                 const SizedBox(width: NetScopeTokens.spaceSm),
                 Expanded(
                   child: _OverviewMetricTile(
-                    label: 'Upload',
-                    value: AppFormatters.formatBytes(overviewData.uploadBytes),
+                    label: l10n.metricUpload,
+                    value: AppFormatters.formatBytes(
+                      overviewData.uploadBytes,
+                      locale: l10n.localeName,
+                    ),
                     valueColor: semantic.upload,
                   ),
                 ),
@@ -266,7 +284,7 @@ class UsageOverviewCard extends StatelessWidget {
                       ),
                       const SizedBox(height: NetScopeTokens.spaceSm),
                       Text(
-                        'No completed sessions in this period',
+                        l10n.overviewNoSessionsTitle,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontSize: 13.5,
@@ -275,7 +293,7 @@ class UsageOverviewCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Sessions appear here after monitoring stops or Wi-Fi rotates.',
+                        l10n.overviewNoSessionsSubtitle,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -361,6 +379,7 @@ class _PeriodSegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     final is7d = currentType == DateFilterType.last7Days;
@@ -368,9 +387,9 @@ class _PeriodSegmentedControl extends StatelessWidget {
     final isOther = !is7d && !is30d;
 
     final otherLabel = switch (currentType) {
-      DateFilterType.today => '1D',
-      DateFilterType.yesterday => 'YD',
-      DateFilterType.thisMonth => 'MO',
+      DateFilterType.today => l10n.periodShortToday,
+      DateFilterType.yesterday => l10n.periodShortYesterday,
+      DateFilterType.thisMonth => l10n.periodShortThisMonth,
       DateFilterType.custom => '•••',
       _ => null,
     };
@@ -394,21 +413,21 @@ class _PeriodSegmentedControl extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _SegmentButton(
-              label: '7D',
-              tooltip: 'Last 7 Days',
+              label: l10n.periodShort7Days,
+              tooltip: l10n.dateLast7Days,
               selected: is7d,
               activeFill: activeFill,
               onTap: () => onSelect(DateFilterType.last7Days),
             ),
             _SegmentButton(
-              label: '30D',
-              tooltip: 'Last 30 Days',
+              label: l10n.periodShort30Days,
+              tooltip: l10n.dateLast30Days,
               selected: is30d,
               activeFill: activeFill,
               onTap: () => onSelect(DateFilterType.last30Days),
             ),
             PopupMenuButton<DateFilterType>(
-              tooltip: 'More periods',
+              tooltip: l10n.periodMoreOptions,
               initialValue: currentType,
               onSelected: onSelect,
               padding: EdgeInsets.zero,

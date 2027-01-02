@@ -62,6 +62,7 @@ class HistoryFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     final validNetworkValue = selectedNetworkId == null ||
@@ -79,7 +80,7 @@ class HistoryFilterBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Network',
+            l10n.filterNetworkField,
             style: theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -119,10 +120,10 @@ class HistoryFilterBar extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
                         child: Text(
-                          'All Networks',
+                          l10n.filterAllNetworks,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -137,10 +138,10 @@ class HistoryFilterBar extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: SessionsState.unassignedNetworkValue,
                         child: Text(
-                          'Unassigned',
+                          l10n.unassigned,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -161,7 +162,7 @@ class HistoryFilterBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Period',
+            l10n.filterPeriodField,
             style: theme.textTheme.labelSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -200,11 +201,11 @@ class HistoryFilterBar extends StatelessWidget {
                       color: colorScheme.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(
                         value: DateFilterType.allTime,
                         child: Text(
-                          'All Time',
+                          l10n.dateAllTime,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -212,7 +213,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.today,
                         child: Text(
-                          'Today',
+                          l10n.dateToday,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -220,7 +221,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.yesterday,
                         child: Text(
-                          'Yesterday',
+                          l10n.dateYesterday,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -228,7 +229,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.thisWeek,
                         child: Text(
-                          'This Week',
+                          l10n.dateThisWeek,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -236,7 +237,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.last7Days,
                         child: Text(
-                          'Last 7 Days',
+                          l10n.dateLast7Days,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -244,7 +245,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.last30Days,
                         child: Text(
-                          'Last 30 Days',
+                          l10n.dateLast30Days,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -252,7 +253,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.thisMonth,
                         child: Text(
-                          'This Month',
+                          l10n.dateThisMonth,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -260,7 +261,7 @@ class HistoryFilterBar extends StatelessWidget {
                       DropdownMenuItem(
                         value: DateFilterType.custom,
                         child: Text(
-                          'Custom Range...',
+                          l10n.dateCustomRangeEllipsis,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -317,7 +318,7 @@ class HistoryFilterBar extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Text(
-                  dateFilter.label(AppLocalizations.of(context)),
+                  dateFilter.label(l10n),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.primary,
                     decoration: TextDecoration.underline,

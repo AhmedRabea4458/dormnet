@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/netscope_design_system.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/localized_errors.dart';
 import '../../core/utils/reporting_time.dart';
 import '../../features/analytics/presentation/widgets/usage_analysis_tab.dart';
 import '../../features/networks/data/repositories/networks_repository.dart';
@@ -124,7 +125,7 @@ class _HistoryPageState extends State<HistoryPage> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Reassigned $count session${count > 1 ? 's' : ''} to $netName.',
+            AppLocalizations.of(context).reassignedSnackbar(count, netName),
           ),
           persist: false,
           duration: const Duration(seconds: 4),
@@ -171,7 +172,7 @@ class _HistoryPageState extends State<HistoryPage> {
           titleSpacing: NetScopeTokens.pageHorizontalMargin,
           actions: [
             _HistoryCircularAction(
-              tooltip: 'Classification changes',
+              tooltip: l10n.classificationChangesTitle,
               icon: Icons.history_rounded,
               onPressed: () =>
                   ClassificationChangesSheet.show(context, _reassignmentRepo),
@@ -266,7 +267,9 @@ class _HistoryPageState extends State<HistoryPage> {
                         runSpacing: NetScopeTokens.spaceXs,
                         children: [
                           Text(
-                            '${sessionsState.selectedSessionIds.length} unassigned selected',
+                            l10n.selectedUnassignedCount(
+                              sessionsState.selectedSessionIds.length,
+                            ),
                             style: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: colorScheme.onPrimaryContainer,
@@ -337,12 +340,13 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _buildBody(SessionsState state) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (state.errorMessage != null) {
+    if (state.errorMessage != null || state.errorCode != null) {
       return _scrollableCentered(
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
@@ -356,7 +360,12 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                state.errorMessage!,
+                localizeAppError(
+                  l10n,
+                  state.errorCode,
+                  detail: state.errorDetail,
+                  fallbackMessage: state.errorMessage,
+                ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: colorScheme.error,
@@ -402,7 +411,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'No sessions match your filters',
+                  l10n.noSessionsMatch,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -410,7 +419,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Try choosing a different network or date range.',
+                  l10n.noSessionsMatchHint,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
@@ -441,7 +450,7 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               const SizedBox(height: 14),
               Text(
-                AppLocalizations.of(context).noSessionsRecorded,
+                l10n.noSessionsRecorded,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
@@ -449,7 +458,7 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Start and stop a session on the Dashboard to see your traffic history here.',
+                l10n.noSessionsRecordedHint,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
@@ -476,6 +485,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
 
     final nowCairo =
         ReportingTime.reportingDay(widget.referenceTime ?? DateTime.now());
@@ -501,12 +511,13 @@ class _HistoryPageState extends State<HistoryPage> {
       if (lastDate == null || !lastDate.isAtSameMomentAs(sessionDay)) {
         final formattedDate = AppFormatters.formatDate(
           item.session.startTime,
+          locale: l10n.localeName,
         );
         final String title;
         if (sessionDay.isAtSameMomentAs(nowCairo)) {
-          title = 'Today — $formattedDate';
+          title = l10n.historyTodayHeader(formattedDate);
         } else if (sessionDay.isAtSameMomentAs(yesterdayCairo)) {
-          title = 'Yesterday — $formattedDate';
+          title = l10n.historyYesterdayHeader(formattedDate);
         } else {
           title = formattedDate;
         }
@@ -556,7 +567,10 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
                 const SizedBox(width: NetScopeTokens.spaceSm),
                 Text(
-                  AppFormatters.formatBytes(entry.totalBytes),
+                  AppFormatters.formatBytes(
+                    entry.totalBytes,
+                    locale: l10n.localeName,
+                  ),
                   style: textStyles.monoSm.copyWith(
                     color: colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -666,6 +680,7 @@ class _HistoryThemeMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     PopupMenuItem<ThemeMode> buildItem(
       ThemeMode mode,
@@ -709,7 +724,7 @@ class _HistoryThemeMenuButton extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         return PopupMenuButton<ThemeMode>(
-          tooltip: 'Theme appearance',
+          tooltip: l10n.themeAppearance,
           initialValue: controller.themeMode,
           onSelected: controller.setThemeMode,
           padding: EdgeInsets.zero,
@@ -717,17 +732,17 @@ class _HistoryThemeMenuButton extends StatelessWidget {
           itemBuilder: (ctx) => [
             buildItem(
               ThemeMode.system,
-              'System default',
+              l10n.themeSystemDefault,
               Icons.brightness_auto_rounded,
             ),
             buildItem(
               ThemeMode.light,
-              'Light',
+              l10n.themeLight,
               Icons.light_mode_outlined,
             ),
             buildItem(
               ThemeMode.dark,
-              'Dark',
+              l10n.themeDark,
               Icons.dark_mode_outlined,
             ),
           ],
@@ -798,11 +813,12 @@ class _AddManualEntryFabState extends State<_AddManualEntryFab> {
   Widget build(BuildContext context) {
     final onSessionsTab = (_tabController?.index ?? 0) == 0;
     if (!onSessionsTab) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
     return FloatingActionButton.extended(
       onPressed: widget.onTap,
       icon: const Icon(Icons.add_rounded, size: 20),
-      label: Text(AppLocalizations.of(context).addUsage),
-      tooltip: 'Add manual historical usage entry',
+      label: Text(l10n.addUsage),
+      tooltip: l10n.addManualUsageTooltip,
     );
   }
 }

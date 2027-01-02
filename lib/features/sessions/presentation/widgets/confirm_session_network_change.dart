@@ -17,15 +17,16 @@ Future<bool> confirmSessionNetworkChange(
     builder: (ctx) {
       final theme = Theme.of(ctx);
       final colorScheme = theme.colorScheme;
+      final l10n = AppLocalizations.of(ctx);
       return AlertDialog(
         scrollable: true,
-        title: Text(AppLocalizations.of(context).confirmNetworkTitle),
+        title: Text(l10n.confirmNetworkTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Traffic measured so far stays recorded as “$currentLabel”.',
+              l10n.confirmNetworkCurrent(currentLabel),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 height: 1.4,
@@ -33,8 +34,7 @@ Future<bool> confirmSessionNetworkChange(
             ),
             const SizedBox(height: 10),
             Text(
-              'New traffic is recorded as “$nextLabel”. Monitoring keeps '
-              'running.',
+              l10n.confirmNetworkNext(nextLabel),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 height: 1.4,
@@ -42,8 +42,7 @@ Future<bool> confirmSessionNetworkChange(
             ),
             const SizedBox(height: 12),
             Text(
-              'Only one network can be active at a time, so history gets a '
-              'separate entry for each part.',
+              l10n.confirmNetworkNote,
               style: theme.textTheme.bodySmall?.copyWith(
                 height: 1.35,
                 color: colorScheme.onSurfaceVariant,
@@ -54,11 +53,11 @@ Future<bool> confirmSessionNetworkChange(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(AppLocalizations.of(context).commonCancel),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(AppLocalizations.of(context).change),
+            child: Text(l10n.change),
           ),
         ],
       );

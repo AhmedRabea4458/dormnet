@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/services/daily_usage_alert_notifier.dart';
 import '../../domain/entities/daily_usage_alert_settings.dart';
 import '../../domain/entities/daily_usage_status.dart';
@@ -26,21 +27,42 @@ class DailyUsageAlertCard extends StatelessWidget {
     required this.onTap,
   });
 
-  static String _formatUsedOverLimit(int usedBytes, int limitBytes) {
+  static String _formatUsedOverLimit(
+    int usedBytes,
+    int limitBytes,
+    AppLocalizations l10n,
+  ) {
     const gb = 1024 * 1024 * 1024;
     const mb = 1024 * 1024;
+    final locale = l10n.localeName;
     if (limitBytes >= gb && usedBytes >= gb ~/ 10) {
-      final usedGb = (usedBytes / gb).toStringAsFixed(2);
-      final limitGb = (limitBytes / gb).toStringAsFixed(2);
-      return '$usedGb / $limitGb GB';
+      final usedGb = AppFormatters.formatPercentNumber(
+        usedBytes / gb,
+        decimals: 2,
+        locale: locale,
+      );
+      final limitGb = AppFormatters.formatPercentNumber(
+        limitBytes / gb,
+        decimals: 2,
+        locale: locale,
+      );
+      return '$usedGb / $limitGb ${l10n.unitGb}';
     }
     if (limitBytes >= mb && limitBytes < gb && usedBytes >= mb ~/ 10) {
-      final usedMb = (usedBytes / mb).toStringAsFixed(2);
-      final limitMb = (limitBytes / mb).toStringAsFixed(2);
-      return '$usedMb / $limitMb MB';
+      final usedMb = AppFormatters.formatPercentNumber(
+        usedBytes / mb,
+        decimals: 2,
+        locale: locale,
+      );
+      final limitMb = AppFormatters.formatPercentNumber(
+        limitBytes / mb,
+        decimals: 2,
+        locale: locale,
+      );
+      return '$usedMb / $limitMb ${l10n.unitMb}';
     }
-    return '${AppFormatters.formatBytes(usedBytes)} / '
-        '${AppFormatters.formatBytes(limitBytes)}';
+    return '${AppFormatters.formatBytes(usedBytes, locale: locale)} / '
+        '${AppFormatters.formatBytes(limitBytes, locale: locale)}';
   }
 
   @override
@@ -49,6 +71,8 @@ class DailyUsageAlertCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final currentStatus = status;
 
     IconData leadingIcon = Icons.notifications_active_outlined;
@@ -62,22 +86,25 @@ class DailyUsageAlertCard extends StatelessWidget {
     if (isLoading && currentStatus == null) {
       leadingIcon = Icons.notifications_none_rounded;
       accentColor = colorScheme.onSurfaceVariant;
-      statusBadgeLabel = 'Loading';
+      statusBadgeLabel = l10n.alertLoading;
       statusBadgeRole = NetScopeSemanticRole.neutral;
-      footerText = 'Loading daily usage...';
+      footerText = l10n.alertLoadingSubtitle;
     } else if (currentStatus == null || currentStatus.isUnavailable) {
       leadingIcon = Icons.notifications_paused_outlined;
       accentColor = semantic.warning;
-      statusBadgeLabel = 'Unavailable';
+      statusBadgeLabel = l10n.unavailableValue;
       statusBadgeRole = NetScopeSemanticRole.warning;
-      footerText = 'Usage unavailable — cannot read confirmed data';
+      footerText = l10n.alertUnavailableSubtitle;
     } else if (!currentStatus.hasLimit) {
       leadingIcon = Icons.notifications_none_rounded;
       accentColor = colorScheme.onSurfaceVariant;
-      statusBadgeLabel = 'No limit';
+      statusBadgeLabel = l10n.alertNoLimit;
       statusBadgeRole = NetScopeSemanticRole.neutral;
-      final used = AppFormatters.formatBytes(currentStatus.usedBytes ?? 0);
-      footerText = '$used used today • No limit set';
+      final used = AppFormatters.formatBytes(
+        currentStatus.usedBytes ?? 0,
+        locale: locale,
+      );
+      footerText = l10n.alertNoLimitSubtitle(used);
     } else {
       final usedBytes = currentStatus.usedBytes ?? 0;
       final limitBytes = currentStatus.limitBytes!;
@@ -85,32 +112,32 @@ class DailyUsageAlertCard extends StatelessWidget {
       final pct = currentStatus.usagePercentage ?? 0.0;
       progress = (pct / 100.0).clamp(0.0, 1.0);
 
-      quotaHeadline = _formatUsedOverLimit(usedBytes, limitBytes);
-      final remStr = AppFormatters.formatBytes(remainingBytes);
-      final pctLabel = '${pct.toStringAsFixed(0)}% of daily limit';
+      quotaHeadline = _formatUsedOverLimit(usedBytes, limitBytes, l10n);
+      final remStr = AppFormatters.formatBytes(remainingBytes, locale: locale);
+      final pctStr = AppFormatters.formatPercentNumber(pct, locale: locale);
 
       if (!settings.enabled) {
         leadingIcon = Icons.notifications_off_outlined;
         accentColor = colorScheme.outline;
-        statusBadgeLabel = 'Disabled';
+        statusBadgeLabel = l10n.alertDisabled;
         statusBadgeRole = NetScopeSemanticRole.neutral;
-        footerText = '$pctLabel • $remStr left';
+        footerText = l10n.alertFooterRemaining(pctStr, remStr);
       } else if (currentStatus.limitReached) {
         leadingIcon = Icons.notifications_active_rounded;
         accentColor = colorScheme.error;
-        statusBadgeLabel = 'Limit reached';
+        statusBadgeLabel = l10n.alertLimitReached;
         statusBadgeRole = NetScopeSemanticRole.error;
-        footerText = '$pctLabel • Limit reached';
+        footerText = l10n.alertFooterLimitReached(pctStr);
       } else if (pct >= 80.0) {
         leadingIcon = Icons.notifications_active_outlined;
         accentColor = semantic.warning;
-        statusBadgeLabel = 'Approaching';
+        statusBadgeLabel = l10n.alertApproaching;
         statusBadgeRole = NetScopeSemanticRole.warning;
-        footerText = '$pctLabel • $remStr left';
+        footerText = l10n.alertFooterRemaining(pctStr, remStr);
       } else {
         leadingIcon = Icons.notifications_active_outlined;
         accentColor = pct >= 50.0 ? semantic.warning : colorScheme.primary;
-        footerText = '$pctLabel • $remStr left';
+        footerText = l10n.alertFooterRemaining(pctStr, remStr);
       }
     }
 
@@ -139,7 +166,7 @@ class DailyUsageAlertCard extends StatelessWidget {
                   runSpacing: NetScopeTokens.spaceXs,
                   children: [
                     Text(
-                      'Daily Usage Alert',
+                      l10n.alertCardTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -209,7 +236,7 @@ class DailyUsageAlertCard extends StatelessWidget {
               ),
               const SizedBox(width: NetScopeTokens.spaceMd),
               Text(
-                'Configure',
+                l10n.configure,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: colorScheme.primary,
                   fontWeight: FontWeight.w700,

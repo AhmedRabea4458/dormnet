@@ -8,6 +8,7 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/date_filter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/repositories/analytics_repository.dart';
 import '../cubit/usage_analysis_cubit.dart';
@@ -34,13 +35,6 @@ class UsageAnalysisTab extends StatefulWidget {
 }
 
 class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
-  static const List<(DateFilterType, String)> _primarySegments = [
-    (DateFilterType.today, 'Daily'),
-    (DateFilterType.thisWeek, 'Weekly'),
-    (DateFilterType.thisMonth, 'Monthly'),
-    (DateFilterType.allTime, 'All Time'),
-  ];
-
   late final UsageAnalysisCubit _cubit;
   StreamSubscription<UsageAnalysisState>? _cubitSubscription;
 
@@ -96,17 +90,17 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     );
   }
 
-  String get _networkLabel {
+  String _networkLabel(AppLocalizations l10n) {
     final networkFilter = _cubit.state.networkFilter;
     if (networkFilter == UsageAnalysisState.unassignedNetworkValue) {
-      return 'Unassigned';
+      return l10n.unassigned;
     }
-    if (networkFilter == null) return 'All Networks';
+    if (networkFilter == null) return l10n.filterAllNetworks;
     return widget.networks
             .where((n) => n.id == networkFilter)
             .firstOrNull
             ?.name ??
-        'Deleted network';
+        l10n.deletedNetwork;
   }
 
   Future<void> _resetFilters() async {
@@ -122,8 +116,15 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final state = _cubit.state;
+    final primarySegments = <(DateFilterType, String)>[
+      (DateFilterType.today, l10n.analysisPeriodDaily),
+      (DateFilterType.thisWeek, l10n.analysisPeriodWeekly),
+      (DateFilterType.thisMonth, l10n.analysisPeriodMonthly),
+      (DateFilterType.allTime, l10n.dateAllTime),
+    ];
 
     final hasActiveFilter = state.networkFilter != null ||
         state.filter.type != DateFilterType.thisWeek;
@@ -152,7 +153,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
           // ── 1. Segmented Period Bar: Daily | Weekly | Monthly | All Time ─
           _AnalysisPeriodSegmentedBar(
             selectedType: state.filter.type,
-            segments: _primarySegments,
+            segments: primarySegments,
             onSelected: (type) =>
                 _cubit.changeDateFilter(DateFilterValue(type: type)),
           ),
@@ -196,10 +197,10 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                             fontWeight: FontWeight.w500,
                           ),
                           items: [
-                            const DropdownMenuItem<int?>(
+                            DropdownMenuItem<int?>(
                               value: null,
                               child: Text(
-                                'All Networks',
+                                l10n.filterAllNetworks,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -214,10 +215,10 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                                 ),
                               ),
                             ),
-                            const DropdownMenuItem<int?>(
+                            DropdownMenuItem<int?>(
                               value: UsageAnalysisState.unassignedNetworkValue,
                               child: Text(
-                                'Unassigned',
+                                l10n.unassigned,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -232,7 +233,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
               ),
               const SizedBox(width: NetScopeTokens.spaceSm),
               Tooltip(
-                message: 'Custom date range',
+                message: l10n.analysisCustomDateRange,
                 child: Material(
                   color: state.filter.type == DateFilterType.custom
                       ? colorScheme.primaryContainer
@@ -281,7 +282,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     vertical: 2,
                   ),
                   child: Text(
-                    state.filter.label(AppLocalizations.of(context)),
+                    state.filter.label(l10n),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.primary,
                       decoration: TextDecoration.underline,
@@ -295,7 +296,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
           const SizedBox(height: 12),
 
           // ── Error Notice ────────────────────────────────────────────────
-          if (state.errorMessage != null) ...[
+          if (state.errorMessage != null || state.errorCode != null) ...[
             Container(
               padding: const EdgeInsetsDirectional.symmetric(
                 horizontal: 14,
@@ -318,7 +319,12 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      state.errorMessage!,
+                      localizeAppError(
+                        l10n,
+                        state.errorCode,
+                        fallbackMessage:
+                            state.errorMessage ?? l10n.usageAnalysisLoadFailed,
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onErrorContainer,
                       ),
@@ -326,7 +332,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   ),
                   TextButton(
                     onPressed: _cubit.load,
-                    child: Text(AppLocalizations.of(context).commonRetry),
+                    child: Text(l10n.commonRetry),
                   ),
                 ],
               ),
@@ -359,8 +365,8 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   const SizedBox(height: 14),
                   Text(
                     hasActiveFilter
-                        ? 'No usage matches these filters'
-                        : 'No usage recorded yet',
+                        ? l10n.analysisNoMatchFilters
+                        : l10n.analysisNoUsageYet,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -369,8 +375,11 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   const SizedBox(height: 6),
                   Text(
                     hasActiveFilter
-                        ? 'No completed sessions match "$_networkLabel" in ${state.filter.label}.'
-                        : 'Completed sessions will appear here as daily traffic analysis.',
+                        ? l10n.analysisNoMatchDetail(
+                            _networkLabel(l10n),
+                            state.filter.label(l10n),
+                          )
+                        : l10n.analysisEmptyDetail,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -381,7 +390,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     FilledButton.tonalIcon(
                       onPressed: _resetFilters,
                       icon: const Icon(Icons.clear_all_rounded, size: 18),
-                      label: Text(AppLocalizations.of(context).resetFilters),
+                      label: Text(l10n.resetFilters),
                     ),
                   ],
                 ],
@@ -402,7 +411,9 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Total Usage • ${state.filter.label}',
+                              l10n.analysisTotalUsageForPeriod(
+                                state.filter.label(l10n),
+                              ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w500,
@@ -417,6 +428,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                               child: Text(
                                 AppFormatters.formatBytes(
                                   state.data.totalBytes,
+                                  locale: l10n.localeName,
                                 ),
                                 style: textStyles.displayLgMobile.copyWith(
                                   fontSize: 28,
@@ -432,7 +444,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            'Completed',
+                            l10n.analysisCompletedLabel,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -444,8 +456,9 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.centerEnd,
                               child: Text(
-                                '${state.data.sessionCount} '
-                                '${state.data.sessionCount == 1 ? 'session' : 'sessions'}',
+                                l10n.analysisCompletedSessionCount(
+                                  state.data.sessionCount,
+                                ),
                                 style: theme.textTheme.titleMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.w700,
@@ -466,16 +479,18 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final dlTile = _DirectionSummaryPill(
-                        label: 'Download',
+                        label: l10n.metricDownload,
                         value: AppFormatters.formatBytes(
                           state.data.downloadBytes,
+                          locale: l10n.localeName,
                         ),
                         valueColor: semantic.download,
                       );
                       final ulTile = _DirectionSummaryPill(
-                        label: 'Upload',
+                        label: l10n.metricUpload,
                         value: AppFormatters.formatBytes(
                           state.data.uploadBytes,
+                          locale: l10n.localeName,
                         ),
                         valueColor: semantic.upload,
                       );
@@ -507,20 +522,32 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                       children: [
                         if (state.data.measuredBytes > 0)
                           NetScopeBadge(
-                            label:
-                                'Measured: ${AppFormatters.formatBytes(state.data.measuredBytes)}',
+                            label: l10n.analysisMeasuredBadge(
+                              AppFormatters.formatBytes(
+                                state.data.measuredBytes,
+                                locale: l10n.localeName,
+                              ),
+                            ),
                             role: NetScopeSemanticRole.monitoring,
                           ),
                         if (state.data.recoveredBytes > 0)
                           NetScopeBadge(
-                            label:
-                                'Recovered: ${AppFormatters.formatBytes(state.data.recoveredBytes)}',
+                            label: l10n.analysisRecoveredBadge(
+                              AppFormatters.formatBytes(
+                                state.data.recoveredBytes,
+                                locale: l10n.localeName,
+                              ),
+                            ),
                             role: NetScopeSemanticRole.download,
                           ),
                         if (state.data.manualBytes > 0)
                           NetScopeBadge(
-                            label:
-                                'Manual: ${AppFormatters.formatBytes(state.data.manualBytes)}',
+                            label: l10n.analysisManualBadge(
+                              AppFormatters.formatBytes(
+                                state.data.manualBytes,
+                                locale: l10n.localeName,
+                              ),
+                            ),
                             role: NetScopeSemanticRole.analytics,
                           ),
                       ],
@@ -537,7 +564,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                     runSpacing: 4,
                     children: [
                       Text(
-                        'Daily Usage',
+                        l10n.analysisDailyUsage,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -547,12 +574,12 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
                         children: [
                           _LegendDot(
                             color: semantic.download,
-                            label: 'Down',
+                            label: l10n.analysisLegendDown,
                           ),
                           const SizedBox(width: 12),
                           _LegendDot(
                             color: semantic.upload,
-                            label: 'Up',
+                            label: l10n.analysisLegendUp,
                           ),
                         ],
                       ),
@@ -569,9 +596,7 @@ class _UsageAnalysisTabState extends State<UsageAnalysisTab> {
 
                   // ── Reporting-Day Footnote ──────────────────────────────
                   Text(
-                    'Includes completed sessions only. Sessions are '
-                    'automatically rotated at local midnight to keep daily '
-                    'totals accurate.',
+                    l10n.analysisLocalMidnightFootnote,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontSize: 11.5,
                       height: 1.38,
@@ -813,17 +838,32 @@ class _DailyStackedUsageChart extends StatelessWidget {
     String topLabel,
     String midLabel,
     String zeroLabel,
-  }) _resolveScale(int maxBytes) {
+  }) _resolveScale(int maxBytes, AppLocalizations l10n) {
     const kb = 1024;
     const mb = kb * 1024;
     const gb = mb * 1024;
+    final locale = l10n.localeName;
+    final isNonEn = !locale.startsWith('en');
+
+    String fmtNumber(double v) {
+      if (isNonEn) {
+        return AppFormatters.formatPercentNumber(
+          v,
+          decimals: v % 1 == 0 ? 0 : 1,
+          locale: locale,
+        );
+      }
+      return (v % 1 == 0)
+          ? v.toInt().toString()
+          : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+    }
 
     if (maxBytes <= 0) {
       return (
         maxScaleBytes: gb,
-        topLabel: '1 GB',
-        midLabel: '0.5 GB',
-        zeroLabel: '0 GB',
+        topLabel: '${fmtNumber(1)} ${l10n.unitGb}',
+        midLabel: '${fmtNumber(0.5)} ${l10n.unitGb}',
+        zeroLabel: '${fmtNumber(0)} ${l10n.unitGb}',
       );
     }
 
@@ -831,16 +871,16 @@ class _DailyStackedUsageChart extends StatelessWidget {
     String unitName;
     if (maxBytes >= gb ~/ 2) {
       unitBytes = gb;
-      unitName = 'GB';
+      unitName = l10n.unitGb;
     } else if (maxBytes >= mb ~/ 2) {
       unitBytes = mb;
-      unitName = 'MB';
+      unitName = l10n.unitMb;
     } else if (maxBytes >= kb ~/ 2) {
       unitBytes = kb;
-      unitName = 'KB';
+      unitName = l10n.unitKb;
     } else {
       unitBytes = 1;
-      unitName = 'B';
+      unitName = l10n.unitB;
     }
 
     final rawUnits = maxBytes / unitBytes;
@@ -857,17 +897,14 @@ class _DailyStackedUsageChart extends StatelessWidget {
     }
 
     String fmt(double v) {
-      final numStr = (v % 1 == 0)
-          ? v.toInt().toString()
-          : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
-      return '$numStr $unitName';
+      return '${fmtNumber(v)} $unitName';
     }
 
     return (
       maxScaleBytes: (chosen * unitBytes).round(),
       topLabel: fmt(chosen),
       midLabel: fmt(chosen / 2),
-      zeroLabel: '0 $unitName',
+      zeroLabel: fmt(0),
     );
   }
 
@@ -877,6 +914,7 @@ class _DailyStackedUsageChart extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     if (dailyUsage.isEmpty) {
@@ -884,7 +922,7 @@ class _DailyStackedUsageChart extends StatelessWidget {
         height: 96,
         child: Center(
           child: Text(
-            'No daily breakdown available for this period',
+            l10n.analysisNoDailyBreakdown,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -896,7 +934,7 @@ class _DailyStackedUsageChart extends StatelessWidget {
     final maxBytes = dailyUsage
         .map((d) => max(d.totalBytes, d.downloadBytes + d.uploadBytes))
         .reduce(max);
-    final scale = _resolveScale(maxBytes);
+    final scale = _resolveScale(maxBytes, l10n);
     final count = dailyUsage.length;
     final labelInterval = count > 10 ? (count > 20 ? 4 : 2) : 1;
 
@@ -907,11 +945,13 @@ class _DailyStackedUsageChart extends StatelessWidget {
       color: colorScheme.onSurfaceVariant,
     );
 
-    return SizedBox(
-      height: _chartHeight,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: _chartHeight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           SizedBox(
             width: 38,
             child: Padding(
@@ -1049,7 +1089,10 @@ class _DailyStackedUsageChart extends StatelessWidget {
                       final isLast = index == count - 1;
                       final isStep = index % labelInterval == 0;
                       final showLabel = isFirst || isLast || isStep;
-                      final label = '${day.date.month}/${day.date.day}';
+                      final label = AppFormatters.formatChartMonthDay(
+                        day.date,
+                        locale: l10n.localeName,
+                      );
 
                       return Expanded(
                         child: Padding(
@@ -1075,6 +1118,7 @@ class _DailyStackedUsageChart extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

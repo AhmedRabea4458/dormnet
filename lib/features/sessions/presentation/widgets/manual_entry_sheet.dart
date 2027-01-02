@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/theme/netscope_design_system.dart';
-import '../../../../l10n/generated/app_localizations.dart';
+import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/localized_errors.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/sessions_repository.dart';
 
 /// Modal bottom sheet for creating or editing a Manual Historical Usage Entry
@@ -90,7 +92,8 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   final _notesController = TextEditingController();
 
   bool _saving = false;
-  String? _errorMessage;
+  AppErrorCode? _errorCode;
+  String? _errorFallback;
 
   bool get _isEdit => widget.editSession != null;
 
@@ -158,30 +161,33 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   }
 
   Future<void> _pickDate() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
-      helpText: 'Select usage date',
+      helpText: l10n.datePickerUsageDateHelp,
     );
     if (picked != null) setState(() => _selectedDate = picked);
   }
 
   Future<void> _pickStartTime() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showTimePicker(
       context: context,
       initialTime: _startTime ?? TimeOfDay.now(),
-      helpText: 'Start time',
+      helpText: l10n.timePickerStartHelp,
     );
     if (picked != null) setState(() => _startTime = picked);
   }
 
   Future<void> _pickEndTime() async {
+    final l10n = AppLocalizations.of(context);
     final picked = await showTimePicker(
       context: context,
       initialTime: _endTime ?? TimeOfDay.now(),
-      helpText: 'End time',
+      helpText: l10n.timePickerEndHelp,
     );
     if (picked != null) setState(() => _endTime = picked);
   }
@@ -192,15 +198,19 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
   }
 
   Future<void> _save() async {
-    setState(() => _errorMessage = null);
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _errorCode = null;
+      _errorFallback = null;
+    });
 
     if (!_formKey.currentState!.validate()) return;
 
     if ((_startTime == null) != (_endTime == null)) {
-      setState(
-        () => _errorMessage =
-            'Provide both start and end times, or leave both empty.',
-      );
+      setState(() {
+        _errorCode = null;
+        _errorFallback = l10n.manualEntryErrorBothTimes;
+      });
       return;
     }
 
@@ -208,7 +218,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final endDt = _combine(_selectedDate, _endTime);
 
     if (startDt != null && endDt != null && !endDt.isAfter(startDt)) {
-      setState(() => _errorMessage = 'End time must be after start time.');
+      setState(() {
+        _errorCode = null;
+        _errorFallback = l10n.manualEntryErrorEndAfterStart;
+      });
       return;
     }
 
@@ -216,10 +229,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final ulBytes = _toBytes(_uploadController.text, _uploadUnit);
 
     if (dlBytes == 0 && ulBytes == 0) {
-      setState(
-        () => _errorMessage =
-            'At least one of download or upload must be non-zero.',
-      );
+      setState(() {
+        _errorCode = null;
+        _errorFallback = l10n.manualEntryErrorAtLeastOne;
+      });
       return;
     }
 
@@ -255,12 +268,20 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
       if (mounted) Navigator.of(context).pop(true);
     } on SessionValidationException catch (e) {
       setState(() {
-        _errorMessage = e.message;
+        _errorCode = e.code;
+        _errorFallback = l10n.manualEntryErrorSaveFailed;
         _saving = false;
       });
-    } catch (e) {
+    } on SessionRepositoryException catch (e) {
       setState(() {
-        _errorMessage = 'Could not save entry: $e';
+        _errorCode = e.code ?? AppErrorCode.manualSaveFailed;
+        _errorFallback = l10n.manualEntryErrorSaveFailed;
+        _saving = false;
+      });
+    } catch (_) {
+      setState(() {
+        _errorCode = AppErrorCode.manualSaveFailed;
+        _errorFallback = l10n.manualEntryErrorSaveFailed;
         _saving = false;
       });
     }
@@ -298,6 +319,8 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final mediaQuery = MediaQuery.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final fieldFill = isDark
@@ -325,7 +348,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                   child: Row(
                     children: [
                       Tooltip(
-                        message: 'Close',
+                        message: l10n.commonClose,
                         child: InkResponse(
                           onTap: _saving
                               ? null
@@ -361,8 +384,8 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       Expanded(
                         child: Text(
                           _isEdit
-                              ? AppLocalizations.of(context).manualEntryEditTitle
-                              : AppLocalizations.of(context).manualEntryAddTitle,
+                              ? l10n.manualEntryEditTitle
+                              : l10n.manualEntryAddTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge?.copyWith(
@@ -389,9 +412,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Record historical usage from before monitoring '
-                        'started. Manual entries are excluded from daily limit '
-                        'alerts.',
+                        l10n.manualEntrySubtitleExtended,
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 12.5,
                           color: colorScheme.onSurfaceVariant,
@@ -402,7 +423,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 16),
 
                       // ── Date * ────────────────────────────────────────
-                      const _FieldLabel(label: 'Date', requiredField: true),
+                      _FieldLabel(label: l10n.fieldDate, requiredField: true),
                       const SizedBox(height: 6),
                       Material(
                         color: fieldFill,
@@ -435,7 +456,10 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      AppFormatters.formatDate(_selectedDate),
+                                      AppFormatters.formatDate(
+                                        _selectedDate,
+                                        locale: locale,
+                                      ),
                                       style:
                                           theme.textTheme.bodyLarge?.copyWith(
                                         fontSize: 14,
@@ -453,13 +477,13 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 14),
 
                       // ── Time Range (optional) ─────────────────────────
-                      const _FieldLabel(label: 'Time Range (optional)'),
+                      _FieldLabel(label: l10n.fieldTimeRangeOptional),
                       const SizedBox(height: 6),
                       Row(
                         children: [
                           Expanded(
                             child: _TimeInputField(
-                              placeholder: 'Start (e.g. 08:30 AM)',
+                              placeholder: l10n.manualEntryStartPlaceholder,
                               time: _startTime,
                               fillColor: fieldFill,
                               onTap: _saving ? null : _pickStartTime,
@@ -474,7 +498,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _TimeInputField(
-                              placeholder: 'End (e.g. 10:15 AM)',
+                              placeholder: l10n.manualEntryEndPlaceholder,
                               time: _endTime,
                               fillColor: fieldFill,
                               onTap: _saving ? null : _pickEndTime,
@@ -490,8 +514,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Provide both times or leave both empty (records '
-                        'Unknown duration).',
+                        l10n.manualEntryTimesHelperExtended,
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 11.5,
                           color: colorScheme.onSurfaceVariant,
@@ -502,7 +525,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 14),
 
                       // ── Download ──────────────────────────────────────
-                      const _FieldLabel(label: 'Download'),
+                      _FieldLabel(label: l10n.fieldDownload),
                       const SizedBox(height: 6),
                       _TrafficAmountRow(
                         controller: _downloadController,
@@ -525,7 +548,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 14),
 
                       // ── Upload ────────────────────────────────────────
-                      const _FieldLabel(label: 'Upload'),
+                      _FieldLabel(label: l10n.fieldUpload),
                       const SizedBox(height: 6),
                       _TrafficAmountRow(
                         controller: _uploadController,
@@ -548,7 +571,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 14),
 
                       // ── Network ───────────────────────────────────────
-                      const _FieldLabel(label: 'Network'),
+                      _FieldLabel(label: l10n.fieldNetwork),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<int?>(
                         initialValue: validNetworkValue,
@@ -564,7 +587,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                         items: [
                           DropdownMenuItem<int?>(
                             value: null,
-                            child: Text(AppLocalizations.of(context).unassigned),
+                            child: Text(l10n.unassigned),
                           ),
                           ...widget.networks.map(
                             (n) => DropdownMenuItem<int?>(
@@ -585,7 +608,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       const SizedBox(height: 14),
 
                       // ── Notes (optional) ──────────────────────────────
-                      const _FieldLabel(label: 'Notes (optional)'),
+                      _FieldLabel(label: l10n.fieldNotesOptional),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _notesController,
@@ -598,7 +621,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                         ),
                         decoration: _fieldDecoration(
                           context,
-                          hintText: 'e.g. "Morning usage before install"',
+                          hintText: l10n.manualEntryNotesHint,
                           hintStyle: theme.textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant.withValues(
                               alpha: 0.8,
@@ -610,7 +633,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: Text(
-                          '${_notesController.text.length}/200',
+                          '${AppFormatters.formatInt(_notesController.text.length, locale: locale)}/${AppFormatters.formatInt(200, locale: locale)}',
                           style: textStyles.monoSm.copyWith(
                             fontSize: 11,
                             color: colorScheme.onSurfaceVariant,
@@ -619,7 +642,7 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                       ),
 
                       // ── Validation Error Banner ───────────────────────
-                      if (_errorMessage != null) ...[
+                      if (_errorCode != null || _errorFallback != null) ...[
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsetsDirectional.symmetric(
@@ -645,7 +668,11 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  _errorMessage!,
+                                  localizeAppError(
+                                    l10n,
+                                    _errorCode,
+                                    fallbackMessage: _errorFallback,
+                                  ),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onErrorContainer,
                                     fontWeight: FontWeight.w600,
@@ -674,8 +701,8 @@ class _ManualEntrySheetState extends State<ManualEntrySheet> {
                             : const Icon(Icons.save_outlined, size: 18),
                         label: Text(
                           _isEdit
-                              ? AppLocalizations.of(context).manualEntrySaveChanges
-                              : AppLocalizations.of(context).manualEntrySaveEntry,
+                              ? l10n.manualEntrySaveChanges
+                              : l10n.manualEntrySaveEntry,
                         ),
                       ),
                     ],
@@ -829,6 +856,7 @@ class _TrafficAmountRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -850,7 +878,7 @@ class _TrafficAmountRow extends StatelessWidget {
               if (v == null || v.trim().isEmpty) return null;
               final d = double.tryParse(v.trim());
               if (d == null || d < 0) {
-                return 'Enter a valid non-negative number';
+                return l10n.manualEntryErrorInvalidNumber;
               }
               return null;
             },
@@ -873,9 +901,9 @@ class _TrafficAmountRow extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
             decoration: unitDecoration,
-            items: const [
-              DropdownMenuItem(value: 'MB', child: Text('MB')),
-              DropdownMenuItem(value: 'GB', child: Text('GB')),
+            items: [
+              DropdownMenuItem(value: 'MB', child: Text(l10n.unitMb)),
+              DropdownMenuItem(value: 'GB', child: Text(l10n.unitGb)),
             ],
             onChanged: enabled ? onUnitChanged : null,
           ),

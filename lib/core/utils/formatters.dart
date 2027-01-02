@@ -78,16 +78,24 @@ class AppFormatters {
   }
 
   /// Format duration into a readable "HH:MM:SS" or "MM:SS" string.
-  static String formatDuration(Duration duration) {
-    if (duration.isNegative) return '00:00';
+  ///
+  /// Preserves exact English output when [locale] is null or English, while
+  /// formatting digits with [NumberFormat] for non-English locales.
+  static String formatDuration(Duration duration, {String? locale}) {
+    final isNonEn = locale != null && !locale.startsWith('en');
+    String two(int value) => isNonEn
+        ? NumberFormat('00', locale).format(value)
+        : value.toString().padLeft(2, '0');
+
+    if (duration.isNegative) return '${two(0)}:${two(0)}';
     final h = duration.inHours;
     final m = duration.inMinutes % 60;
     final s = duration.inSeconds % 60;
 
     if (h > 0) {
-      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+      return '${two(h)}:${two(m)}:${two(s)}';
     }
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    return '${two(m)}:${two(s)}';
   }
 
   /// Format date and time in `Africa/Cairo` reporting time (Decision D-08).

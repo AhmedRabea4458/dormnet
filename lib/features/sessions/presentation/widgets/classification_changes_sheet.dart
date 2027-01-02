@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
 /// Local audit trail of network reassignments (newest first).
 class ClassificationChangesSheet extends StatelessWidget {
@@ -32,6 +33,8 @@ class ClassificationChangesSheet extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
 
     return SafeArea(
       child: Padding(
@@ -51,7 +54,7 @@ class ClassificationChangesSheet extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Classification changes',
+                    l10n.classificationChangesTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -59,13 +62,13 @@ class ClassificationChangesSheet extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Close',
+                  tooltip: l10n.commonClose,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
             Text(
-              'Local record of reassignments. It never leaves this device.',
+              l10n.classificationChangesSubtitle,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -85,7 +88,7 @@ class ClassificationChangesSheet extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
-                        'Could not load the change history.',
+                        l10n.classificationChangesLoadError,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.error,
                         ),
@@ -99,7 +102,7 @@ class ClassificationChangesSheet extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 28),
                       child: Center(
                         child: Text(
-                          'No classification changes yet.',
+                          l10n.classificationChangesEmpty,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -132,18 +135,19 @@ class ClassificationChangesSheet extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${entry.sessionCount} '
-                                  '${entry.sessionCount == 1 ? 'session' : 'sessions'}'
-                                  ' → ${entry.targetNetworkName}',
+                                  l10n.classificationChangesEntry(
+                                    entry.sessionCount,
+                                    entry.targetNetworkName,
+                                  ),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${AppFormatters.formatDate(entry.createdAt)} '
-                                  '• ${AppFormatters.formatTime(entry.createdAt)}'
-                                  '${entry.isUndone ? ' • Undone' : ''}',
+                                  '${AppFormatters.formatDate(entry.createdAt, locale: locale)} '
+                                  '• ${AppFormatters.formatTime(entry.createdAt, locale: locale)}'
+                                  '${entry.isUndone ? ' • ${l10n.undone}' : ''}',
                                   style: textStyles.monoSm.copyWith(
                                     fontSize: 11,
                                     color: colorScheme.onSurfaceVariant,
@@ -153,8 +157,8 @@ class ClassificationChangesSheet extends StatelessWidget {
                             ),
                           ),
                           if (entry.isUndone)
-                            const NetScopeBadge(
-                              label: 'Undone',
+                            NetScopeBadge(
+                              label: l10n.undone,
                               role: NetScopeSemanticRole.neutral,
                             ),
                         ],

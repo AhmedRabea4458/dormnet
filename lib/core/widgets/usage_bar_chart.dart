@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../features/analytics/domain/entities/usage_data.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/netscope_design_system.dart';
+import '../utils/formatters.dart';
 
 /// Daily usage bar chart shared by the Dashboard overview and the History
 /// Usage Analysis tab.
@@ -27,29 +29,50 @@ class UsageBarChart extends StatelessWidget {
 
   static ({int maxScaleBytes, String topLabel, String midLabel}) _resolveScale(
     int maxBytes,
+    AppLocalizations l10n,
   ) {
     const kb = 1024;
     const mb = kb * 1024;
     const gb = mb * 1024;
+    final locale = l10n.localeName;
+    final isNonEn = !locale.startsWith('en');
+
+    String formatNumber(double v) {
+      if (v % 1 == 0) {
+        return AppFormatters.formatInt(v.toInt(), locale: locale);
+      }
+      if (isNonEn) {
+        return AppFormatters.formatPercentNumber(
+          v,
+          decimals: 1,
+          locale: locale,
+        );
+      }
+      return v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+    }
 
     if (maxBytes <= 0) {
-      return (maxScaleBytes: gb, topLabel: '1G', midLabel: '0.5');
+      return (
+        maxScaleBytes: gb,
+        topLabel: '${formatNumber(1)}${l10n.chartUnitG}',
+        midLabel: formatNumber(0.5),
+      );
     }
 
     int unitBytes;
     String unitSuffix;
     if (maxBytes >= gb ~/ 2) {
       unitBytes = gb;
-      unitSuffix = 'G';
+      unitSuffix = l10n.chartUnitG;
     } else if (maxBytes >= mb ~/ 2) {
       unitBytes = mb;
-      unitSuffix = 'M';
+      unitSuffix = l10n.chartUnitM;
     } else if (maxBytes >= kb ~/ 2) {
       unitBytes = kb;
-      unitSuffix = 'K';
+      unitSuffix = l10n.chartUnitK;
     } else {
       unitBytes = 1;
-      unitSuffix = 'B';
+      unitSuffix = l10n.chartUnitB;
     }
 
     final rawUnits = maxBytes / unitBytes;
@@ -66,9 +89,7 @@ class UsageBarChart extends StatelessWidget {
     }
 
     String formatTick(double v, {required bool includeSuffix}) {
-      final numStr = (v % 1 == 0)
-          ? v.toInt().toString()
-          : v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      final numStr = formatNumber(v);
       return includeSuffix ? '$numStr$unitSuffix' : numStr;
     }
 
@@ -85,6 +106,8 @@ class UsageBarChart extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final semantic = context.netScopeColors;
     final textStyles = context.netScopeTextStyles;
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
     final isDark = theme.brightness == Brightness.dark;
 
     if (dailyUsage.isEmpty) {
@@ -92,7 +115,7 @@ class UsageBarChart extends StatelessWidget {
         height: height,
         child: Center(
           child: Text(
-            'No usage data for this period',
+            l10n.noUsageDataPeriod,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -102,7 +125,8 @@ class UsageBarChart extends StatelessWidget {
     }
 
     final maxBytes = dailyUsage.map((d) => d.totalBytes).reduce(max);
-    final scale = _resolveScale(maxBytes);
+    final scale = _resolveScale(maxBytes, l10n);
+    final zeroLabel = AppFormatters.formatInt(0, locale: locale);
     final count = dailyUsage.length;
 
     final labelInterval = count > 14 ? (count > 20 ? 4 : 2) : 1;
@@ -120,11 +144,13 @@ class UsageBarChart extends StatelessWidget {
       color: colorScheme.onSurfaceVariant,
     );
 
-    return SizedBox(
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           if (showYAxis) ...[
             SizedBox(
               width: 30,
@@ -144,7 +170,7 @@ class UsageBarChart extends StatelessWidget {
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(scale.midLabel, style: axisStyle),
                     ),
-                    Text('0', style: axisStyle),
+                    Text(zeroLabel, style: axisStyle),
                   ],
                 ),
               ),
@@ -231,8 +257,14 @@ class UsageBarChart extends StatelessWidget {
                       final isStep = index % labelInterval == 0;
                       final showLabel = isFirst || isLast || isStep;
                       final label = compactDayOnly
-                          ? '${day.date.day}'
-                          : '${day.date.month}/${day.date.day}';
+                          ? AppFormatters.formatInt(
+                              day.date.day,
+                              locale: locale,
+                            )
+                          : AppFormatters.formatChartMonthDay(
+                              day.date,
+                              locale: locale,
+                            );
 
                       return Expanded(
                         child: Padding(
@@ -263,6 +295,7 @@ class UsageBarChart extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

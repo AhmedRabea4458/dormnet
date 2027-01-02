@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/app_error_code.dart';
+import '../../../../core/utils/localized_errors.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/repositories/networks_repository.dart';
 import '../cubit/networks_cubit.dart';
@@ -20,8 +22,16 @@ class AddNetworkDialog extends StatefulWidget {
 
 class _AddNetworkDialogState extends State<AddNetworkDialog> {
   late final TextEditingController _textController;
-  String? _errorText;
+  AppErrorCode? _errorCode;
+  String? _errorDetail;
+  String? _errorFallback;
   bool _isSaving = false;
+
+  void _clearError() {
+    _errorCode = null;
+    _errorDetail = null;
+    _errorFallback = null;
+  }
 
   @override
   void initState() {
@@ -36,17 +46,20 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
   }
 
   Future<void> _handleSave() async {
+    final l10n = AppLocalizations.of(context);
     final name = _textController.text.trim();
     if (name.isEmpty) {
       setState(() {
-        _errorText = 'Network name cannot be empty.';
+        _errorCode = AppErrorCode.networkNameEmpty;
+        _errorDetail = null;
+        _errorFallback = l10n.errorNetworkNameEmpty;
       });
       return;
     }
 
     setState(() {
       _isSaving = true;
-      _errorText = null;
+      _clearError();
     });
 
     try {
@@ -58,14 +71,18 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = e.message;
+          _errorCode = e.code;
+          _errorDetail = e.detail ?? name;
+          _errorFallback = l10n.errorNetworkDuplicate(e.detail ?? name);
         });
       }
     } on NetworkValidationException catch (e) {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = e.message;
+          _errorCode = e.code;
+          _errorDetail = null;
+          _errorFallback = l10n.addNetworkSaveFailed;
         });
       }
     } catch (e) {
@@ -73,7 +90,9 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = 'Could not save the network. Please try again.';
+          _errorCode = AppErrorCode.networkSaveFailed;
+          _errorDetail = null;
+          _errorFallback = l10n.addNetworkSaveFailed;
         });
       }
     }
@@ -83,16 +102,27 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final errorText = (_errorCode != null ||
+            _errorDetail != null ||
+            _errorFallback != null)
+        ? localizeAppError(
+            l10n,
+            _errorCode,
+            detail: _errorDetail,
+            fallbackMessage: _errorFallback,
+          )
+        : null;
 
     return AlertDialog(
       scrollable: true,
-      title: Text(AppLocalizations.of(context).addNetworkTitle),
+      title: Text(l10n.addNetworkTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Enter a name to identify this network profile (e.g. Dorm WiFi, Library).',
+            l10n.addNetworkDescription,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -104,9 +134,9 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
             enabled: !_isSaving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              labelText: 'Network Name',
-              hintText: 'e.g. Dorm WiFi',
-              errorText: _errorText,
+              labelText: l10n.addNetworkNameLabel,
+              hintText: l10n.addNetworkNameHint,
+              errorText: errorText,
             ),
             onSubmitted: (_) => _handleSave(),
           ),
@@ -115,7 +145,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       actions: [
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: Text(AppLocalizations.of(context).commonCancel),
+          child: Text(l10n.commonCancel),
         ),
         FilledButton(
           onPressed: _isSaving ? null : _handleSave,
@@ -128,7 +158,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
                     color: colorScheme.onPrimary,
                   ),
                 )
-              : Text(AppLocalizations.of(context).commonSave),
+              : Text(l10n.commonSave),
         ),
       ],
     );
