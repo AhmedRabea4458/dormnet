@@ -145,7 +145,7 @@
       }
     }
   },
-  "wifiConnectedNoSsid": "Wi-Fi: Connected — network name unavailable",
+  "wifiConnectedNoSsid": "Wi-Fi: Connected — Network name unavailable",
   "start": "Start",
   "monitoringBackgroundNoteMenu": "Monitoring continues in the background — you can close the app. Stop it from the notification or the menu.",
 
@@ -588,5 +588,229 @@
   "reassignFailed": "Could not reassign sessions. Please try again.",
   "unitMb": "MB",
   "unitGb": "GB",
-  "dateOnly": "Date only"
-}
+  "dateOnly": "Date only",
+
+  "commonBack": "Back",
+  "themeAppearance": "Theme appearance",
+  "themeSystemDefault": "System default",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "historyTodayHeader": "Today — {date}",
+  "@historyTodayHeader": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "historyYesterdayHeader": "Yesterday — {date}",
+  "@historyYesterdayHeader": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewRecordedNote": "Recorded usage (includes manual entries) • excludes live",
+  "periodShortToday": "1D",
+  "periodShortYesterday": "YD",
+  "periodShortThisMonth": "MO",
+  "periodMoreOptions": "More periods",
+  "analysisPeriodDaily": "Daily",
+  "analysisPeriodWeekly": "Weekly",
+  "analysisPeriodMonthly": "Monthly",
+  "analysisCustomDateRange": "Custom date range",
+  "analysisTotalUsageForPeriod": "Total Usage • {period}",
+  "@analysisTotalUsageForPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisCompletedLabel": "Completed",
+  "analysisCompletedSessionCount": "{count, plural, =1{1 session} other{{count} sessions}}",
+  "@analysisCompletedSessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisMeasuredBadge": "Measured: {value}",
+  "@analysisMeasuredBadge": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisRecoveredBadge": "Recovered: {value}",
+  "@analysisRecoveredBadge": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisManualBadge": "Manual: {value}",
+  "@analysisManualBadge": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisDailyUsage": "Daily Usage",
+  "analysisLegendDown": "Down",
+  "analysisLegendUp": "Up",
+  "analysisLocalMidnightFootnote": "Includes completed sessions only. Sessions are automatically rotated at local midnight to keep daily totals accurate.",
+  "analysisNoDailyBreakdown": "No daily breakdown available for this period",
+  "unitB": "B",
+  "unitKb": "KB",
+  "chartUnitG": "G",
+  "chartUnitM": "M",
+  "chartUnitK": "K",
+  "chartUnitB": "B",
+  "currentReadyToMonitor": "Ready to monitor",
+  "currentOffline": "Offline",
+  "currentBackgroundActive": "Background active",
+  "currentWaitingForWifi": "Waiting for Wi-Fi",
+  "currentActionRequired": "Action required",
+  "sessionNetworkLabelTitle": "Session Network Label",
+  "currentMeasureFootnote": "Traffic is measured for the entire Wi-Fi interface — saved networks organize sessions only.",
+  "alertFooterRemaining": "{percent}% of daily limit • {remaining} left",
+  "@alertFooterRemaining": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "alertFooterLimitReached": "{percent}% of daily limit • Limit reached",
+  "@alertFooterLimitReached": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "configure": "Configure",
+  "alertsThresholdSubtitleNone": "Select at least one threshold below",
+  "alertsThresholdSubtitleSingle": "Local notification at {threshold}",
+  "@alertsThresholdSubtitleSingle": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsThresholdSubtitleDouble": "Local notifications at {first} and {second}",
+  "@alertsThresholdSubtitleDouble": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsThresholdSubtitleMany": "Local notifications at {head}, and {last}",
+  "@alertsThresholdSubtitleMany": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsTodaysCountedUsage": "Today's Counted Usage",
+  "alertsRemaining": "Remaining",
+  "alertsThresholdOff": "Off",
+  "alertsThresholdHit": "Hit",
+  "alertsThresholdNext": "Next",
+  "alertsThresholdLimitHit": "Limit hit",
+  "alertsThresholdSelected": "Selected",
+  "alertsThresholdWithAmount": "{amount} • {status}",
+  "@alertsThresholdWithAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsThresholdSemantics": "{threshold}% alert threshold",
+  "@alertsThresholdSemantics": {
+    "placeholders": {
+      "threshold": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsGlobalDailyLimit": "Global Daily Limit (GB)",
+  "alertsLimitHintExample": "e.g. 5.0",
+  "alertPermissionAllowed": "Allowed",
+  "alertPermissionNotSet": "Not Set",
+  "alertPermissionDenied": "Denied",
+  "alertPermissionBlocked": "Blocked",
+  "alertPermissionTurnedOff": "Turned Off",
+  "alertPermissionChannelMuted": "Channel Muted",
+  "alertsNotTurnedOnTitle": "Notifications not turned on yet",
+  "alertsNotTurnedOnBody": "Allow notifications so NetScope can alert you when daily usage crosses your thresholds.",
+  "alertsBlockedInSettingsTitle": "Notifications blocked in settings",
+  "alertsPermissionBlockedBody": "Notification permission is blocked in Android settings. Open settings to allow alerts.",
+  "alertsNotificationPermission": "Notification Permission",
+  "alertsRulesSentence": "Daily limit progress includes {measuredTerm} and {recoveredTerm} Wi-Fi traffic for today. {manualTerm} records are excluded.",
+  "@alertsRulesSentence": {
+    "placeholders": {
+      "measuredTerm": {
+        "type": "String"
+      },
+      "recoveredTerm": {
+        "type": "String"
+      },
+      "manualTerm": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsRulesMeasuredTerm": "Measured",
+  "alertsRulesRecoveredTerm": "Recovered",
+  "alertsRulesManualTerm": "Manual",
+  "alertsPresetSemantics": "{gb} GB preset",
+  "@alertsPresetSemantics": {
+    "placeholders": {
+      "gb": {
+        "type": "String"
+      }
+    }
+  },
+  "manualEntrySubtitleExtended": "Record historical usage from before monitoring started. Manual entries are excluded from daily limit alerts.",
+  "manualEntryStartPlaceholder": "Start (e.g. 08:30 AM)",
+  "manualEntryEndPlaceholder": "End (e.g. 10:15 AM)",
+  "manualEntryTimesHelperExtended": "Provide both times or leave both empty (records Unknown duration).",
+  "sessionDetailsTitle": "Session Details",
+  "recordTypeManualEntry": "Manual Entry",
+  "recordTypeRecoveredSession": "Recovered Session",
+  "recordTypeMeasuredSession": "Measured Session",
+  "sessionTimeRangeLabel": "Time Range",
+  "sessionNetworkClassificationLabel": "Network Classification",
+  "sessionRecordTypeLabel": "Record Type",
+  "sessionNotesLabel": "Notes",
+  "sessionPolicyFootnote": "Manual records can be edited or deleted. Measured and Recovered sessions are read-only and excluded from manual deletion.",
+  "filterNetworkField": "Network",
+  "filterPeriodField": "Period",
+  "dateCustomRangeEllipsis": "Custom Range...",
+  "downLabelPrefix": "Down: ",
+  "upLabelPrefix": "Up: ",
+  "periodShort7Days": "7D",
+  "periodShort30Days": "30D"}

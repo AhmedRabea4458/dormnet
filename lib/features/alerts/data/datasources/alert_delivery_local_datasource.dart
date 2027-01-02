@@ -18,6 +18,19 @@ class AlertDeliveryLocalDataSource {
     return rows.map((row) => row.thresholdPercent).toSet();
   }
 
+  /// Returns delivered threshold percentages mapped to their actual delivery
+  /// timestamps for [reportingDayKey].
+  Future<Map<int, DateTime>> getDeliveredThresholdTimes(
+    String reportingDayKey,
+  ) async {
+    final rows = await (_db.select(_db.dailyAlertDeliveries)
+          ..where((tbl) => tbl.reportingDay.equals(reportingDayKey)))
+        .get();
+    return {
+      for (final row in rows) row.thresholdPercent: row.deliveredAt,
+    };
+  }
+
   /// Records a successful delivery. Uses `insertOrIgnore` so concurrent or
   /// retried writes for the same `(reportingDay, thresholdPercent)` stay safe.
   Future<void> markDelivered({

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dormnet_mini/core/database/app_database.dart';
+import 'package:dormnet_mini/core/services/wifi_traffic_service.dart';
+import 'package:dormnet_mini/core/utils/date_filter.dart';
+import 'package:dormnet_mini/core/utils/reporting_time.dart';
 import 'package:dormnet_mini/app/pages/history_page.dart';
 import 'package:dormnet_mini/app/service_locator.dart';
-import 'package:dormnet_mini/core/database/app_database.dart';
-import 'package:dormnet_mini/core/utils/date_filter.dart';
 import 'package:dormnet_mini/features/analytics/data/datasources/analytics_local_datasource.dart';
 import 'package:dormnet_mini/features/analytics/data/repositories/analytics_repository_impl.dart';
 import 'package:dormnet_mini/features/analytics/domain/repositories/analytics_repository.dart';
@@ -16,21 +18,18 @@ import 'package:dormnet_mini/features/monitoring/data/datasources/monitoring_nat
 import 'package:dormnet_mini/features/monitoring/data/repositories/monitoring_repository_impl.dart';
 import 'package:dormnet_mini/features/monitoring/domain/repositories/monitoring_repository.dart';
 import 'package:dormnet_mini/features/monitoring/presentation/cubit/monitoring_cubit.dart';
+import 'package:dormnet_mini/features/networks/presentation/cubit/networks_cubit.dart';
+import 'package:dormnet_mini/features/sessions/data/repositories/reassignment_repository.dart';
+import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_local_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/datasources/networks_native_datasource.dart';
 import 'package:dormnet_mini/features/networks/data/repositories/networks_repository.dart';
-import 'package:dormnet_mini/features/networks/presentation/cubit/networks_cubit.dart';
 import 'package:dormnet_mini/features/sessions/data/datasources/sessions_local_datasource.dart';
-import 'package:dormnet_mini/features/sessions/data/datasources/sessions_native_datasource.dart';
-import 'package:dormnet_mini/features/sessions/data/repositories/reassignment_repository.dart';
 import 'package:dormnet_mini/features/sessions/data/repositories/sessions_repository.dart';
-import 'package:dormnet_mini/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_card.dart';
 import 'package:dormnet_mini/features/sessions/presentation/widgets/session_details_sheet.dart';
 import 'package:dormnet_mini/l10n/generated/app_localizations.dart';
 import 'package:dormnet_mini/main.dart';
-
-import 'support/fake_monitoring_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -38,19 +37,38 @@ void main() {
   late SessionsRepository sessionsRepo;
 
   setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.dormnet/device'),
+      (call) async {
+        switch (call.method) {
+          case 'isMonitoringServiceRunning':
+            return false;
+          case 'recoverStaleSession':
+            return false;
+          case 'getPendingSessions':
+            return '[]';
+          case 'getWifiState':
+            return <String, dynamic>{'connected': false, 'ssid': null};
+          case 'getActiveSession':
+            return null;
+        }
+        return null;
+      },
+    );
     db = AppDatabase(NativeDatabase.memory());
-    final fakeService = FakeMonitoringService();
     networksRepo = NetworksRepository(
       NetworksLocalDataSource(db),
-      NetworksNativeDataSource(fakeService),
+      NetworksNativeDataSource(WifiTrafficService()),
     );
     sessionsRepo = SessionsRepository(
       localDataSource: SessionsLocalDataSource(db),
-      nativeDataSource: SessionsNativeDataSource(fakeService),
     );
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('com.dormnet/device'), null);
     await db.close();
   });
 
@@ -62,6 +80,9 @@ void main() {
       home: HistoryPage(
         networksRepository: networksRepo,
         sessionsRepository: sessionsRepo,
+        reassignmentRepository: ReassignmentRepository(
+          localDataSource: SessionsLocalDataSource(db),
+        ),
       ),
     );
   }
@@ -85,9 +106,16 @@ void main() {
 
       expect(find.byType(SessionCard), findsOneWidget);
       expect(find.text('Dorm WiFi'), findsWidgets);
-      expect(find.text('Down: 15.00 MB'), findsOneWidget);
-      expect(find.text('Up: 5.00 MB'), findsOneWidget);
-      expect(find.text('20.00 MB'), findsOneWidget);
+      expect(find.text('15.00 MB'), findsOneWidget);
+      expect(find.text('5.00 MB'), findsOneWidget);
+      // Shown on both the daily summary header and the session card.
+      expect(
+        find.descendant(
+          of: find.byType(SessionCard),
+          matching: find.text('20.00 MB'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('2. Sessions appear newest first', (tester) async {
@@ -159,8 +187,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('Down: 100 B'), findsOneWidget);
-      expect(find.text('Down: 200 B'), findsNothing);
+      expect(find.text('100 B'), findsOneWidget);
+      expect(find.text('200 B'), findsNothing);
     });
 
     testWidgets('4. Date filter works', (tester) async {
@@ -201,8 +229,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('Down: 500 B'), findsOneWidget);
-      expect(find.text('Down: 900 B'), findsNothing);
+      expect(find.text('500 B'), findsOneWidget);
+      expect(find.text('900 B'), findsNothing);
     });
 
     testWidgets('5. Network and date filters work together', (tester) async {
@@ -262,9 +290,9 @@ void main() {
 
       // Only Net A, Today should remain
       expect(find.byType(SessionCard), findsOneWidget);
-      expect(find.text('Down: 100 B'), findsOneWidget);
-      expect(find.text('Down: 200 B'), findsNothing);
-      expect(find.text('Down: 300 B'), findsNothing);
+      expect(find.text('100 B'), findsOneWidget);
+      expect(find.text('200 B'), findsNothing);
+      expect(find.text('300 B'), findsNothing);
     });
 
     test('6. Custom date range validation', () {
@@ -290,9 +318,8 @@ void main() {
       );
 
       final (start, end) = validFilter.toDateRange();
-      // Exact Africa/Cairo (EET, UTC+2) bounds for Nov 1–10, 2026.
-      expect(start, DateTime.utc(2026, 10, 31, 22, 0, 0));
-      expect(end, DateTime.utc(2026, 11, 10, 21, 59, 59, 999));
+      expect(start, ReportingTime.startOfCairoDay(2026, 11, 1));
+      expect(end, ReportingTime.endOfCairoDay(2026, 11, 10));
     });
 
     testWidgets('7. Empty state when no sessions exist', (tester) async {
@@ -388,7 +415,9 @@ void main() {
       expect(find.text('15728640 bytes'), findsOneWidget);
       expect(find.text('30:00'), findsWidgets); // 30 mins duration
 
-      // Close sheet
+      // Close sheet (scroll into view on compact 800x600 test viewport)
+      await tester.ensureVisible(find.text('Close'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
@@ -451,33 +480,18 @@ void main() {
 
     testWidgets('AppShell navigation between Dashboard and History works',
         (tester) async {
-      const channel = MethodChannel('com.dormnet/device');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        switch (call.method) {
-          case 'isMonitoringServiceRunning':
-            return false;
-          case 'recoverStaleSession':
-            return false;
-          case 'getPendingSessions':
-            return '[]';
-          case 'getWifiState':
-            return <String, dynamic>{'connected': false, 'ssid': null};
-          case 'getActiveSession':
-            return null;
-        }
-        return null;
-      });
-      final fakeService = FakeMonitoringService();
+      final wifiService = WifiTrafficService();
+      final sessionsLocal = SessionsLocalDataSource(db);
+      final reassignmentRepo = ReassignmentRepository(
+        localDataSource: sessionsLocal,
+      );
       final analyticsRepo = AnalyticsRepositoryImpl(
         dataSource: AnalyticsLocalDataSource(db),
       );
       final monitoringRepo = MonitoringRepositoryImpl(
-        dataSource: MonitoringDataSourceImpl(wifiTrafficService: fakeService),
+        dataSource: MonitoringDataSourceImpl(wifiTrafficService: wifiService),
       );
-      final reassignmentRepo = ReassignmentRepository(
-        localDataSource: SessionsLocalDataSource(db),
-      );
+
       getIt.registerSingleton<SessionsRepository>(sessionsRepo);
       getIt.registerSingleton<NetworksRepository>(networksRepo);
       getIt.registerSingleton<ReassignmentRepository>(reassignmentRepo);
@@ -505,11 +519,7 @@ void main() {
       getIt.registerFactory<UsageAnalysisCubit>(
         () => UsageAnalysisCubit(repository: analyticsRepo),
       );
-      addTearDown(() async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null);
-        await getIt.reset();
-      });
+      addTearDown(getIt.reset);
 
       await tester.pumpWidget(
         DormNetApp(
@@ -521,7 +531,7 @@ void main() {
 
       // Verify on Dashboard
       expect(find.text('NetScope'), findsOneWidget);
-      expect(find.text('Network for next session'), findsOneWidget);
+      expect(find.text('Session Network Label'), findsOneWidget);
 
       // Tap History in NavigationBar
       await tester.tap(find.byIcon(Icons.history_outlined));
@@ -536,7 +546,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify back on Dashboard
-      expect(find.text('Network for next session'), findsOneWidget);
+      expect(find.text('Session Network Label'), findsOneWidget);
     });
   });
 }

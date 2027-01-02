@@ -7,8 +7,6 @@ import '../../data/repositories/networks_repository.dart';
 import '../cubit/networks_cubit.dart';
 
 class AddNetworkDialog extends StatefulWidget {
-  /// Feature state manager: the save goes through
-  /// [NetworksCubit.addNetwork], which validates and refreshes the list.
   final NetworksCubit networksCubit;
   final String? initialName;
 
@@ -26,8 +24,14 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
   late final TextEditingController _textController;
   AppErrorCode? _errorCode;
   String? _errorDetail;
-  String? _fallbackError;
+  String? _errorFallback;
   bool _isSaving = false;
+
+  void _clearError() {
+    _errorCode = null;
+    _errorDetail = null;
+    _errorFallback = null;
+  }
 
   @override
   void initState() {
@@ -42,21 +46,20 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
   }
 
   Future<void> _handleSave() async {
+    final l10n = AppLocalizations.of(context);
     final name = _textController.text.trim();
     if (name.isEmpty) {
       setState(() {
         _errorCode = AppErrorCode.networkNameEmpty;
         _errorDetail = null;
-        _fallbackError = null;
+        _errorFallback = l10n.errorNetworkNameEmpty;
       });
       return;
     }
 
     setState(() {
       _isSaving = true;
-      _errorCode = null;
-      _errorDetail = null;
-      _fallbackError = null;
+      _clearError();
     });
 
     try {
@@ -68,18 +71,18 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorCode = e.code ?? AppErrorCode.networkDuplicate;
+          _errorCode = e.code;
           _errorDetail = e.detail ?? name;
-          _fallbackError = e.message;
+          _errorFallback = l10n.errorNetworkDuplicate(e.detail ?? name);
         });
       }
     } on NetworkValidationException catch (e) {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorCode = e.code ?? AppErrorCode.networkNameEmpty;
+          _errorCode = e.code;
           _errorDetail = null;
-          _fallbackError = e.message;
+          _errorFallback = l10n.addNetworkSaveFailed;
         });
       }
     } catch (e) {
@@ -89,7 +92,7 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
           _isSaving = false;
           _errorCode = AppErrorCode.networkSaveFailed;
           _errorDetail = null;
-          _fallbackError = null;
+          _errorFallback = l10n.addNetworkSaveFailed;
         });
       }
     }
@@ -97,17 +100,22 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final errorText = (_errorCode != null || _fallbackError != null)
+    final errorText = (_errorCode != null ||
+            _errorDetail != null ||
+            _errorFallback != null)
         ? localizeAppError(
             l10n,
             _errorCode,
             detail: _errorDetail,
-            fallbackMessage: _fallbackError,
+            fallbackMessage: _errorFallback,
           )
         : null;
 
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.addNetworkTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -115,7 +123,9 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
         children: [
           Text(
             l10n.addNetworkDescription,
-            style: const TextStyle(fontSize: 13, color: Colors.grey),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -127,7 +137,6 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
               labelText: l10n.addNetworkNameLabel,
               hintText: l10n.addNetworkNameHint,
               errorText: errorText,
-              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _handleSave(),
           ),
@@ -141,12 +150,12 @@ class _AddNetworkDialogState extends State<AddNetworkDialog> {
         FilledButton(
           onPressed: _isSaving ? null : _handleSave,
           child: _isSaving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: colorScheme.onPrimary,
                   ),
                 )
               : Text(l10n.commonSave),

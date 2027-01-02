@@ -11,7 +11,6 @@
 //   - Analytics: manual records contribute to totals and breakdown
 //   - Migration: DB v4→v5 backfill of recordType
 
-import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 

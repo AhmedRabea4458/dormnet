@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/netscope_design_system.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -17,50 +18,44 @@ class ClassificationChangesSheet extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: NetScopeTokens.sheetTopBorderRadius,
       ),
       builder: (ctx) => ClassificationChangesSheet(repository: repository),
     );
   }
 
-  String _localizedTargetName(
-    ReassignmentHistoryEntry entry,
-    AppLocalizations l10n,
-  ) {
-    if (entry.targetNetworkId == null ||
-        entry.targetNetworkName == 'Unknown Network') {
-      return l10n.unknownNetwork;
-    }
-    if (entry.targetNetworkName == 'Deleted network') {
-      return l10n.deletedNetwork;
-    }
-    return entry.targetNetworkName;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semantic = context.netScopeColors;
+    final textStyles = context.netScopeTextStyles;
     final l10n = AppLocalizations.of(context);
     final locale = l10n.localeName;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 16),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          NetScopeTokens.pageHorizontalMargin,
+          16,
+          NetScopeTokens.pageHorizontalMargin,
+          20,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.history_rounded, color: Colors.indigo),
+                Icon(Icons.history_rounded, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     l10n.classificationChangesTitle,
-                    style: const TextStyle(
-                      fontSize: 16,
+                    style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -74,7 +69,9 @@ class ClassificationChangesSheet extends StatelessWidget {
             ),
             Text(
               l10n.classificationChangesSubtitle,
-              style: TextStyle(fontSize: 12, color: theme.hintColor),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             Flexible(
@@ -92,7 +89,9 @@ class ClassificationChangesSheet extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         l10n.classificationChangesLoadError,
-                        style: TextStyle(color: theme.colorScheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.error,
+                        ),
                       ),
                     );
                   }
@@ -104,7 +103,9 @@ class ClassificationChangesSheet extends StatelessWidget {
                       child: Center(
                         child: Text(
                           l10n.classificationChangesEmpty,
-                          style: TextStyle(fontSize: 13, color: theme.hintColor),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     );
@@ -116,15 +117,6 @@ class ClassificationChangesSheet extends StatelessWidget {
                     separatorBuilder: (_, _) => const Divider(height: 18),
                     itemBuilder: (context, index) {
                       final entry = entries[index];
-                      final targetName = _localizedTargetName(entry, l10n);
-                      final dateStr = AppFormatters.formatDate(
-                        entry.createdAt,
-                        locale: locale,
-                      );
-                      final timeStr = AppFormatters.formatTime(
-                        entry.createdAt,
-                        locale: locale,
-                      );
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -133,7 +125,9 @@ class ClassificationChangesSheet extends StatelessWidget {
                                 ? Icons.undo_rounded
                                 : Icons.check_circle_outline_rounded,
                             size: 18,
-                            color: entry.isUndone ? Colors.grey : Colors.teal,
+                            color: entry.isUndone
+                                ? colorScheme.onSurfaceVariant
+                                : semantic.monitoring,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -143,25 +137,30 @@ class ClassificationChangesSheet extends StatelessWidget {
                                 Text(
                                   l10n.classificationChangesEntry(
                                     entry.sessionCount,
-                                    targetName,
+                                    entry.targetNetworkName,
                                   ),
-                                  style: const TextStyle(
-                                    fontSize: 13,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '$dateStr • $timeStr'
+                                  '${AppFormatters.formatDate(entry.createdAt, locale: locale)} '
+                                  '• ${AppFormatters.formatTime(entry.createdAt, locale: locale)}'
                                   '${entry.isUndone ? ' • ${l10n.undone}' : ''}',
-                                  style: TextStyle(
+                                  style: textStyles.monoSm.copyWith(
                                     fontSize: 11,
-                                    color: theme.hintColor,
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          if (entry.isUndone)
+                            NetScopeBadge(
+                              label: l10n.undone,
+                              role: NetScopeSemanticRole.neutral,
+                            ),
                         ],
                       );
                     },

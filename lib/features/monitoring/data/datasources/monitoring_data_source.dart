@@ -20,6 +20,12 @@ abstract interface class MonitoringDataSource {
 
   Future<bool> ensurePermissions();
 
+  Future<LocationPermissionStatus> getLocationPermissionStatus();
+
+  Future<LocationPermissionStatus> requestLocationPermission();
+
+  Future<bool> openLocationSettings({bool locationServices = false});
+
   Future<bool> assignSessionNetwork({
     required String sessionUuid,
     required int? networkId,

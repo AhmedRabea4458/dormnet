@@ -321,8 +321,30 @@ class FakeMonitoringService implements WifiTrafficService {
     return true;
   }
 
+  LocationPermissionStatus locationPermission = LocationPermissionStatus.allowed;
+  int requestLocationPermissionCalls = 0;
+  int openLocationSettingsCalls = 0;
+  bool? lastLocationSettingsMode;
+
   @override
   Future<bool> ensurePermissions() async => true;
+
+  @override
+  Future<LocationPermissionStatus> getLocationPermissionStatus() async =>
+      locationPermission;
+
+  @override
+  Future<LocationPermissionStatus> requestLocationPermission() async {
+    requestLocationPermissionCalls++;
+    return locationPermission;
+  }
+
+  @override
+  Future<bool> openLocationSettings({bool locationServices = false}) async {
+    openLocationSettingsCalls++;
+    lastLocationSettingsMode = locationServices;
+    return true;
+  }
 
   @override
   Future<bool> setSavedNetworks(List<SavedNetworkRef> networks) async {

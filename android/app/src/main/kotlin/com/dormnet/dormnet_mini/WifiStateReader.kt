@@ -20,12 +20,16 @@ internal class WifiStateReader(private val context: Context) {
                 return mapOf("connected" to false, "ssid" to null)
             }
 
-            val obj = JSONObject(raw)
-            val ssid = if (obj.isNull("ssid")) null else obj.getString("ssid")
-            return mapOf(
-                "connected" to obj.getBoolean("connected"),
-                "ssid" to ssid
-            )
+            return try {
+                val obj = JSONObject(raw)
+                val ssid = if (obj.isNull("ssid")) null else obj.getString("ssid")
+                mapOf(
+                    "connected" to obj.getBoolean("connected"),
+                    "ssid" to ssid
+                )
+            } catch (_: Exception) {
+                mapOf("connected" to false, "ssid" to null)
+            }
         }
 
         val (connected, ssid) = readLive()

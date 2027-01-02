@@ -53,14 +53,25 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       unassignedOnly: unassignedOnly,
     );
 
-    final Map<DateTime, int> byDay = {};
+    final Map<DateTime, int> totalByDay = {};
+    final Map<DateTime, int> dlByDay = {};
+    final Map<DateTime, int> ulByDay = {};
     for (final s in rows) {
       final day = ReportingTime.reportingDay(s.startTime);
-      byDay[day] = (byDay[day] ?? 0) + s.totalBytes;
+      totalByDay[day] = (totalByDay[day] ?? 0) + s.totalBytes;
+      dlByDay[day] = (dlByDay[day] ?? 0) + s.downloadBytes;
+      ulByDay[day] = (ulByDay[day] ?? 0) + s.uploadBytes;
     }
 
-    return byDay.entries
-        .map((e) => DailyUsage(date: e.key, totalBytes: e.value))
+    return totalByDay.entries
+        .map(
+          (e) => DailyUsage(
+            date: e.key,
+            totalBytes: e.value,
+            downloadBytes: dlByDay[e.key] ?? 0,
+            uploadBytes: ulByDay[e.key] ?? 0,
+          ),
+        )
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
   }
@@ -79,7 +90,9 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       unassignedOnly: unassignedOnly,
     );
 
-    final Map<DateTime, int> byDay = {};
+    final Map<DateTime, int> totalByDay = {};
+    final Map<DateTime, int> dlByDay = {};
+    final Map<DateTime, int> ulByDay = {};
     int dl = 0, ul = 0, total = 0;
     int measured = 0, recovered = 0, manual = 0;
     for (final s in rows) {
@@ -98,11 +111,20 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       }
 
       final day = ReportingTime.reportingDay(s.startTime);
-      byDay[day] = (byDay[day] ?? 0) + s.totalBytes;
+      totalByDay[day] = (totalByDay[day] ?? 0) + s.totalBytes;
+      dlByDay[day] = (dlByDay[day] ?? 0) + s.downloadBytes;
+      ulByDay[day] = (ulByDay[day] ?? 0) + s.uploadBytes;
     }
 
-    final daily = byDay.entries
-        .map((e) => DailyUsage(date: e.key, totalBytes: e.value))
+    final daily = totalByDay.entries
+        .map(
+          (e) => DailyUsage(
+            date: e.key,
+            totalBytes: e.value,
+            downloadBytes: dlByDay[e.key] ?? 0,
+            uploadBytes: ulByDay[e.key] ?? 0,
+          ),
+        )
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
 

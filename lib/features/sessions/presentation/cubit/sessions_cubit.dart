@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/services/usage_sync_coordinator.dart';
 import '../../../../core/utils/app_error_code.dart';
 import '../../../../core/utils/date_filter.dart';
+import '../../../../features/alerts/domain/usecases/daily_usage_alert_engine.dart';
 import '../../../../features/networks/data/repositories/networks_repository.dart';
 import '../../../../features/sessions/data/repositories/reassignment_repository.dart';
 import '../../data/repositories/sessions_repository.dart';
@@ -16,15 +18,24 @@ class SessionsCubit extends Cubit<SessionsState> {
     required SessionsRepository sessionsRepository,
     required NetworksRepository networksRepository,
     required ReassignmentRepository reassignmentRepository,
-  }) : _sessionsRepository = sessionsRepository,
-       _networksRepository = networksRepository,
-       _reassignmentRepository = reassignmentRepository,
-       super(const SessionsState());
+    DailyUsageAlertEngine? alertEngine,
+    UsageSyncCoordinator? syncCoordinator,
+  })  : _sessionsRepository = sessionsRepository,
+        _networksRepository = networksRepository,
+        _reassignmentRepository = reassignmentRepository,
+        _alertEngine = alertEngine,
+        _syncCoordinator = syncCoordinator,
+        super(const SessionsState());
 
   final SessionsRepository _sessionsRepository;
   final NetworksRepository _networksRepository;
   final ReassignmentRepository _reassignmentRepository;
+  final DailyUsageAlertEngine? _alertEngine;
+  final UsageSyncCoordinator? _syncCoordinator;
+
   bool _disposed = false;
+  bool _hasLoadedOnce = false;
+  int _fetchVersion = 0;
 
   // ── Loading ────────────────────────────────────────────────────────────────
 
@@ -34,36 +45,63 @@ class SessionsCubit extends Cubit<SessionsState> {
     await fetch();
   }
 
+  /// Refreshes both network filter options and the session list (used by
+  /// Retry and pull-to-refresh so recovery also restores failed networks).
+  Future<void> retry() => refresh(silent: false);
+
+  /// Reloads networks and sessions when the tab becomes visible or the user
+  /// triggers pull-to-refresh / retry (UX-06).
+  Future<void> refresh({bool silent = true}) async {
+    await _loadNetworks();
+    await fetch(silent: silent);
+  }
+
   /// Reloads the network filter options. Best-effort: on failure the filter
   /// simply falls back to "All networks".
   Future<void> _loadNetworks() async {
     try {
       final networks = await _networksRepository.getAllNetworks();
       if (!_disposed) emit(state.copyWith(networks: networks));
-    } catch (_) {
-      // Keep previous list.
+    } catch (e, st) {
+      debugPrint('Loading networks for history failed: $e\n$st');
     }
   }
 
   /// Runs the current filters against the repository and refreshes the list.
   ///
-  /// Ingests any pending native sessions before querying to ensure up-to-date data.
-  /// Never throws: a failure is reported through [SessionsState.errorMessage]
-  /// so the screen keeps showing its retry affordance.
-  Future<void> fetch() async {
+  /// Ingests any pending native sessions and reconciles daily usage alerts via
+  /// the centralized sync path before querying (UX-05 / UX-22).
+  /// When [silent] is true and data has already loaded without error, retains
+  /// existing sessions on screen to avoid blank loading flicker (UX-06).
+  Future<void> fetch({bool silent = false}) async {
     if (_disposed) return;
 
-    emit(state.copyWith(isLoading: true, clearErrorMessage: true));
+    final fetchVersion = ++_fetchVersion;
+    final showLoading = !silent || !_hasLoadedOnce || state.errorMessage != null;
+    if (showLoading) {
+      emit(state.copyWith(isLoading: true, clearErrorMessage: true));
+    }
 
     try {
-      // Ingest pending native sessions first so completed sessions are visible.
+      // Centralized pending-session ingestion + daily alert reconciliation (UX-22).
       try {
-        await _sessionsRepository.syncPendingSessions();
-      } catch (e) {
-        debugPrint('Syncing pending sessions during fetch failed (non-fatal): $e');
+        if (_syncCoordinator != null) {
+          await _syncCoordinator.syncPendingAndReconcile();
+        } else {
+          await _sessionsRepository.syncPendingSessions();
+          try {
+            await _alertEngine?.evaluate();
+          } catch (e) {
+            debugPrint('Alert reconciliation during fetch failed (non-fatal): $e');
+          }
+        }
+      } catch (e, st) {
+        debugPrint(
+          'Syncing pending sessions during fetch failed (non-fatal): $e\n$st',
+        );
       }
 
-      if (_disposed) return;
+      if (_disposed || fetchVersion != _fetchVersion) return;
 
       final (startDate, endDate) = state.dateFilter.toDateRange();
       final isUnassigned =
@@ -74,32 +112,38 @@ class SessionsCubit extends Cubit<SessionsState> {
         startDate: startDate,
         endDate: endDate,
       );
-      if (_disposed) return;
+      if (_disposed || fetchVersion != _fetchVersion) return;
 
-      // Clean up selections that no longer exist or are no longer Unassigned
-      // (business rule: only Unassigned sessions can be reassigned).
-      final unassignedIds = {
+      _hasLoadedOnce = true;
+
+      // Clean up selections that no longer exist or are not eligible for
+      // reassignment (PD-01 / UX-01: only Measured Unassigned records can be
+      // reassigned; Recovered and Manual records are excluded).
+      final assignableIds = {
         for (final item in results)
-          if (item.session.networkId == null) item.session.id,
+          if (item.canReassign) item.session.id,
       };
 
       emit(
         state.copyWith(
           sessions: results,
           isLoading: false,
+          clearErrorMessage: true,
           selectedSessionIds: state.selectedSessionIds
-              .where(unassignedIds.contains)
+              .where(assignableIds.contains)
               .toSet(),
         ),
       );
-    } catch (e) {
-      debugPrint('Loading sessions failed: $e');
-      if (_disposed) return;
+    } catch (e, st) {
+      debugPrint('Loading sessions failed: $e\n$st');
+      if (_disposed || fetchVersion != _fetchVersion) return;
+      final detail = '$e'.trim();
       emit(
         state.copyWith(
           isLoading: false,
           errorMessage: 'Failed to load sessions. Pull down to retry.',
           errorCode: AppErrorCode.sessionsLoadFailed,
+          errorDetail: detail.isEmpty ? e.runtimeType.toString() : detail,
         ),
       );
     }
@@ -140,9 +184,18 @@ class SessionsCubit extends Cubit<SessionsState> {
 
   // ── Reassignment selection ─────────────────────────────────────────────────
 
-  /// Marks [sessionId] as selected or not (checkbox on an Unassigned card).
+  /// Marks [sessionId] as selected or not (checkbox on a Measured Unassigned
+  /// card). Rejects selecting Recovered or Manual records (UX-01).
   void setSessionSelected(int sessionId, bool selected) {
     if (_disposed) return;
+    if (selected) {
+      final matching = state.sessions
+          .where((item) => item.session.id == sessionId)
+          .firstOrNull;
+      if (matching != null && !matching.canReassign) {
+        return;
+      }
+    }
     final next = Set<int>.of(state.selectedSessionIds);
     if (selected) {
       next.add(sessionId);
@@ -152,8 +205,8 @@ class SessionsCubit extends Cubit<SessionsState> {
     emit(state.copyWith(selectedSessionIds: next));
   }
 
-  /// Toggles the selection when an Unassigned card is tapped while the
-  /// selection is active.
+  /// Toggles the selection when an assignable card is tapped while multi-select
+  /// is active.
   void toggleSessionSelected(int sessionId) {
     setSessionSelected(
       sessionId,
@@ -170,18 +223,14 @@ class SessionsCubit extends Cubit<SessionsState> {
   // ── Undo ───────────────────────────────────────────────────────────────────
 
   /// Undoes the reassignment [operationId] and refreshes the list.
-  ///
-  /// Returns the number of restored sessions, or null when an undo is already
-  /// running — the SnackBar action ignores that tap instead of queueing a
-  /// second undo. Repository failures propagate so the caller can surface
-  /// them; the list is only refreshed when the undo itself succeeded.
   Future<int?> undo(int operationId) async {
     if (_disposed || state.isUndoing) return null;
 
     emit(state.copyWith(isUndoing: true));
     try {
       final restored = await _reassignmentRepository.undoOperation(operationId);
-      await fetch();
+      _syncCoordinator?.notifyUsageChanged();
+      await fetch(silent: true);
       return restored;
     } finally {
       if (!_disposed) emit(state.copyWith(isUndoing: false));

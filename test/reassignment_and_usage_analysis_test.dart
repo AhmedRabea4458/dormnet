@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dormnet_mini/core/database/app_database.dart';
@@ -33,6 +34,11 @@ void main() {
   late AnalyticsRepositoryImpl analyticsRepo;
 
   setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('com.dormnet/device'),
+      (call) async => call.method == 'getPendingSessions' ? '[]' : null,
+    );
     db = AppDatabase(NativeDatabase.memory());
     final sessionsLocal = SessionsLocalDataSource(db);
     final fakeService = FakeMonitoringService();
@@ -68,6 +74,8 @@ void main() {
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('com.dormnet/device'), null);
     await getIt.reset();
     await db.close();
   });
