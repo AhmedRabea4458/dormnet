@@ -195,6 +195,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Usage Overview on the Dashboard summarizes completed records for the selected period and excludes the live session. Usage Analysis in History aggregates completed records by period and network, shows a source breakdown when Recovered or Manual data exists, and rotates active monitoring sessions at midnight (Africa/Cairo) so daily totals stay accurate. Only completed records appear in charts.';
 
   @override
+  String get helpPrivacyTitle => 'Permissions & Local Privacy';
+
+  @override
+  String get helpPrivacyBody =>
+      'NetScope operates offline and stores all usage records, labels, notes, and settings locally on your device. Android Auto Backup is disabled. Device-to-device transfer behavior may vary depending on Android version and device manufacturer. Location permission is requested only so Android can expose the current Wi-Fi network name (SSID); geographic coordinates are never collected or stored, and monitoring works without it. Clearing app storage or uninstalling deletes all local data.';
+
+  @override
   String get dashboardAlertsTooltip => 'Daily Usage Alerts';
 
   @override

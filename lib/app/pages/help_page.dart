@@ -57,6 +57,11 @@ class HelpPage extends StatelessWidget {
         l10n.helpOverviewTitle,
         l10n.helpOverviewBody,
       ),
+      (
+        Icons.shield_outlined,
+        l10n.helpPrivacyTitle,
+        l10n.helpPrivacyBody,
+      ),
     ];
 
     return Scaffold(
